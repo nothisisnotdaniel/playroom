@@ -15,3 +15,4 @@ Each story has one `Category: <name>` line after its story sentence, one of: fea
 - [ ] [#6](backlog/006-show-each-game-s-ci-status.md) Show each game's CI status in the Health view
 - [ ] [#7](backlog/007-this-week-view-and-badge-from.md) This week view and badge from the weekly plan (after: factory#102)
 - [?] [#8](backlog/008-read-the-backlog-through-the-factory.md) Read the backlog through the factory's job.py (after: factory#115; RoomKit#18)
+- [?] [#9](backlog/009-run-the-tests-on-pull-requests.md) Run the tests on pull requests
