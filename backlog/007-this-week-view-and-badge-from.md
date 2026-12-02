@@ -1,4 +1,4 @@
-# 007 This week view and badge from the weekly plan (after: factory#102)
+# 007 This week view and badge from the weekly plan (after: factory#102, factory#129)
 
 As the factory owner, I want a This week view on the phone, so that I see what the weekly plan still waits on me for wherever I am.
 
@@ -7,6 +7,8 @@ Category: feature
 ## What
 
 Add a This week view that shows the resolved weekly plan from `job.py week --json` (factory #102): goals with their status, then the open tasks with their live state, those owned by you first, then the release lines. Keep it compact for the phone; done tasks fold away. Count the open tasks owned by you as part of the app badge, alongside the blocked jobs of #3.
+
+**Any week.** The view opens on the current week (the plan whose dates contain today), with previous and next arrows and a list of every week that has a plan (`job.py week --list --json`). The server gets a week through `job.py week --json --week <YYYYWW>`, run with a fixed argument list (the week validated as six digits, never through a shell); it does not use the factory dashboard server. The badge always counts the current week.
 
 ## Why
 
