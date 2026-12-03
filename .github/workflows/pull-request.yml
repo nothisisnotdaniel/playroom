@@ -1,0 +1,79 @@
+# Tests PlayRoom on every pull request into develop or main, the same way release.yml's macos job tests it on a
+# push to develop (on macos-15, Apple silicon), and reports one check with a fixed name, "PR tests", that branch
+# protection can require. It only tests: no version, publish, signing, smoke check, pack, upload or release, and a
+# newer commit on the same pull request cancels the older run.
+# - Set up .NET, Fetch RoomKit and Test are copied unchanged from release.yml's macos job: the pinned RoomKit is
+#   downloaded from its public GitHub release and checked against that release's SHA256SUMS and its
+#   build-provenance attestation before it enters the folder feed nuget.config names.
+# Security: the trigger is pull_request, never pull_request_target or workflow_run, so a fork PR gets a read-only
+# GITHUB_TOKEN and no secret values. The workflow grants nothing at the top and only contents: read and
+# attestations: read to its one job (the same as release.yml's macos job), references no secret, the checkout
+# keeps no credentials in .git/config, and no PR field reaches a run: script. The token reaches only Fetch
+# RoomKit, as GH_TOKEN for gh. Actions are pinned to the same commit SHAs as in release.yml (the tag is in the
+# trailing comment). A PR can change this workflow too, so a green PR tests is no proof against a hostile
+# author: review changes under .github/ by hand.
+name: Pull request
+
+on:
+  pull_request:
+    types:
+      - "opened"
+      - "synchronize"
+      - "reopened"
+      - "ready_for_review"
+    branches:
+      - "develop"
+      - "main"
+
+permissions: {}
+
+concurrency:
+  group: pull-request-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    # The one check to require in branch protection.
+    name: PR tests
+    runs-on: macos-15
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The default ref (the PR's merge commit); no later step needs git credentials (gh uses GH_TOKEN).
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: "10.0.x"
+
+      # The pinned RoomKit, from its public GitHub release, into the folder feed nuget.config names.
+      - name: Fetch RoomKit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          ROOMKIT_VERSION="$(sed -n 's/.*<PackageReference Include="RoomKit" Version="\([^"]*\)".*/\1/p' src/PlayRoom.Server/PlayRoom.Server.csproj)"
+          if ! printf '%s\n' "$ROOMKIT_VERSION" | grep -Eqx '(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?'; then
+            echo "PlayRoom.Server.csproj pins no single SemVer RoomKit version" >&2
+            exit 1
+          fi
+          NUPKG="RoomKit.$ROOMKIT_VERSION.nupkg"
+          WORK="$RUNNER_TEMP/roomkit"
+          gh release download "v$ROOMKIT_VERSION" --repo nothisisnotdaniel/roomkit --pattern "$NUPKG" --pattern SHA256SUMS --dir "$WORK"
+          (cd "$WORK" && grep -Fx "$(shasum -a 256 "$NUPKG")" SHA256SUMS > /dev/null) || {
+            echo "$NUPKG does not match the SHA256SUMS of RoomKit v$ROOMKIT_VERSION" >&2
+            exit 1
+          }
+          gh attestation verify "$WORK/$NUPKG" --repo nothisisnotdaniel/roomkit
+          FEED="$HOME/Library/Application Support/RoomKit/feed"
+          mkdir -p "$FEED"
+          cp "$WORK/$NUPKG" "$FEED/"
+
+      # The tests run on the normal build (no version override): they expect the version "dev".
+      - name: Test
+        run: dotnet test PlayRoom.slnx -c Release

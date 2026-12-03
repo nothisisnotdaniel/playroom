@@ -84,6 +84,13 @@ server while a factory job is running.
 is merged. Builds are not signed yet: committing `signing-cert.sha1` and setting the `SIGNING_CERT_P12` and
 `SIGNING_CERT_PASSWORD` secrets turns signing on (as in ControlRoom).
 
+### Pull requests
+
+`.github/workflows/pull-request.yml` runs the tests on every pull request into `develop` or `main`, on macOS (Apple
+silicon) exactly as `release.yml` runs them on a push to `develop`, and reports one check named `PR tests`. Require
+that check in the branch protection of `develop` and `main` to merge only on green. It only tests (no publish, signing
+or release) and uses no secrets; a pull request can edit the workflow itself, so review changes under `.github/` by hand.
+
 PlayRoom and ControlRoom can run side by side: they use different ports (8110 and 8100), folders and labels.
 
 ## Develop

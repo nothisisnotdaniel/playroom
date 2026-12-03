@@ -218,14 +218,7 @@ public sealed partial class ShellCacheLedgerTests
     /// <summary>The ledger next to this file: found by walking up from the test output to <c>PlayRoom.slnx</c>.</summary>
     private static string LedgerPath()
     {
-        DirectoryInfo? folder = new(AppContext.BaseDirectory);
-        while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "PlayRoom.slnx")))
-        {
-            folder = folder.Parent;
-        }
-
-        Assert.NotNull(folder);
-        return Path.Combine(folder.FullName, "tests", "PlayRoom.Server.Tests", "shell-cache.ledger");
+        return Path.Combine(RepoRoot.Find(), "tests", "PlayRoom.Server.Tests", "shell-cache.ledger");
     }
 
     [GeneratedRegex("^v(\\d+) ([0-9a-f]{64})$")]
