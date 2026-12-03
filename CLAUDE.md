@@ -43,3 +43,6 @@ Every agent reads this file before working on PlayRoom. Keep it short and accura
   against its `SHA256SUMS` and attestation) into the folder feed. A new RoomKit means: bump the version in the csproj,
   put the `.nupkg` in the local feed (`gh release download v<version> --repo nothisisnotdaniel/roomkit`), and take
   over the package's `scripts/` keeping each app block. Builds are unsigned until `signing-cert.sha1` is committed.
+  `.github/workflows/pull-request.yml` runs the same tests (the `macos` job's `Set up .NET`, `Fetch RoomKit` and
+  `Test` steps, copied unchanged) on every pull request into `develop` or `main` as one check, `PR tests`, to require
+  in branch protection. Change those steps in both workflows together; `PullRequestWorkflowTests` compares them.
