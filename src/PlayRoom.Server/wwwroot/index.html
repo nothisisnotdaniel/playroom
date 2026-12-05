@@ -28,6 +28,7 @@
   <script src="/doctor.js" defer></script>
   <script src="/status.js" defer></script>
   <script src="/releases.js" defer></script>
+  <script src="/week.js" defer></script>
   <script src="/live.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
@@ -42,6 +43,10 @@
       <span class="tab-label">Jobs</span>
       <span class="nav-count nav-count-running" id="running-count" hidden></span>
       <span class="nav-count nav-count-blocked" id="blocked-count" hidden></span>
+    </a>
+    <a href="#week" data-view="week">
+      <svg class="tab-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4M8 15l2 2 4-4"/></svg>
+      <span class="tab-label">This week</span>
     </a>
     <a href="#games" data-view="games">
       <svg class="tab-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M7 8h10a4 4 0 0 1 4 4v3a3 3 0 0 1-5.4 1.8L14 15h-4l-1.6 1.8A3 3 0 0 1 3 15v-3a4 4 0 0 1 4-4zM8 11v3M6.5 12.5h3M15.5 12h.01M17.5 13.5h.01"/></svg>
@@ -87,6 +92,7 @@
     <p class="app-version" id="app-version" hidden></p>
     <div class="auto-update" id="auto-update" hidden></div>
   </main>
+  <main id="week" hidden></main>
   <main id="games" hidden></main>
   <main id="assets" hidden></main>
   <main id="capture" hidden></main>

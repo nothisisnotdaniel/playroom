@@ -5,7 +5,7 @@ Every agent reads this file before working on PlayRoom. Keep it short and accura
 - **What it is:** the control room for GameFactory. A small ASP.NET Core server on the user's Mac reads a
   GameFactory root (the folder that holds `factory/` and the game folders) and serves one web app (browser and
   home-screen PWA): jobs with their playtest results and screenshots, the backlogs with feel checks, one card per
-  game, and each game's asset ledger. It is built on **RoomKit 0.1.0** (from `nothisisnotdaniel/roomkit`, restored from the local folder feed `~/Library/Application Support/RoomKit/feed`) the same way ControlRoom is: RoomKit gives the
+  game, and each game's asset ledger. It is built on **RoomKit 0.4.0** (from `nothisisnotdaniel/roomkit`, restored from the local folder feed `~/Library/Application Support/RoomKit/feed`) the same way ControlRoom is: RoomKit gives the
   host, token gate, `Host` check, CSP, push, update check, backlogs, stories, search, capture, history and doctor;
   PlayRoom adds GameFactory's job format (`GameJobFormat`, `IJobFormat`) and its own read-only endpoints.
 - **Shared code comes from RoomKit only.** Never copy RoomKit's (or ControlRoom's) source into this repo. A change
@@ -25,7 +25,10 @@ Every agent reads this file before working on PlayRoom. Keep it short and accura
   (`ArgumentList`), never through a shell, and never with input from a request except validated names.
 - **Endpoints (all `GET`, all behind the token):** `/api/status`, `/api/releases`, `/api/board`, `/api/changes`,
   `/api/job?id=`, `/api/shot?id=&round=&name=` (a PNG from `round-<n>/shots/`, names checked, no symlinks),
-  `/api/games` and `/api/assets?project=`.
+  `/api/games`, `/api/assets?project=` and `/api/week[?week=YYYYWW]` (the weekly plan resolved in process by
+  RoomKit's `WeekPlanReader`, never Python; plans from `FACTORY_PLANS_DIR`, default `<root>/plans`; today is the DI
+  `TimeProvider`'s local date). The app badge (`WeekBadge`, set with `SetPushBadge` in `PlayRoomApp.AddServices`,
+  which both `Program.cs` and `ServerApp` pass) counts the current week's open tasks you own.
 - **Web app:** `src/PlayRoom.Server/wwwroot/` (`app.js`, `board.js`, `play.js`, `room.js` and the rest). Shots are
   fetched with the token and drawn on a `<canvas>`, because RoomKit's CSP allows only `img-src 'self'`. Any change
   to a shell file (the files `room.js` lists) needs a new `CacheVersion` in `room.js` and a new line

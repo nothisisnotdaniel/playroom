@@ -1112,9 +1112,9 @@ async function refreshStory() {
   return true;
 }
 
-const Views = ["backlogs", "board", "games", "assets", "capture", "history", "doctor", "job", "story"];
+const Views = ["backlogs", "board", "week", "games", "assets", "capture", "history", "doctor", "job", "story"];
 const ViewTitles = {
-  backlogs: "Backlogs", board: "Jobs", games: "Games", capture: "Capture", history: "History", doctor: "Health",
+  backlogs: "Backlogs", board: "Jobs", week: "This week", games: "Games", capture: "Capture", history: "History", doctor: "Health",
 };
 const BacklogsRoute = "#backlogs";
 // The old Inbox and Tasks tabs (#135): their items are in the backlog now, so bookmarks open the Backlogs.
@@ -1136,6 +1136,9 @@ function viewFor(hash) {
   }
   if (hash === GamesRoute) {
     return "games";
+  }
+  if (isWeekHash(hash)) {
+    return "week";
   }
   // The old Search tab: the search field is now at the top of the Backlogs, so bookmarks open the Backlogs.
   if (hash === SearchRoute) {
@@ -1230,6 +1233,11 @@ function route() {
     showBoard();
     return;
   }
+  if (next === "week") {
+    window.scrollTo(0, 0);
+    showWeek(parseWeekHash(location.hash));
+    return;
+  }
   if (next === "games") {
     showGames();
     return;
@@ -1267,6 +1275,30 @@ function route() {
   window.scrollTo(0, listScroll);
 }
 
+// The app badge: the open tasks you own in the current week, from an answer of /api/week for that week. Set on
+// start and whenever the This week view loads the current week; 0 clears it, an answer of another shape leaves it.
+// setRoomKitBadge (push.js) never throws.
+function setWeekBadge(data) {
+  const count = weekBadgeCount(data);
+  if (count !== null) {
+    setRoomKitBadge(Math.min(count, 999));
+  }
+}
+
+async function loadWeekBadge() {
+  if (!hasToken()) {
+    return;
+  }
+  try {
+    const response = await authFetch(WeekApi, { cache: "no-store" });
+    if (response.ok) {
+      setWeekBadge(await response.json());
+    }
+  } catch {
+    // No badge change when the week can't be read.
+  }
+}
+
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) {
     return;
@@ -1282,6 +1314,7 @@ onTokenSaved(() => {
   load();
   loadBacklogCounts();
   loadJobCounts();
+  loadWeekBadge();
 });
 if (!hasToken()) {
   showTokenView(false);
@@ -1291,5 +1324,6 @@ route();
 load();
 loadBacklogCounts();
 loadJobCounts();
+loadWeekBadge();
 startLiveChecks();
 registerServiceWorker();
