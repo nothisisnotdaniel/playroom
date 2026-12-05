@@ -25,8 +25,19 @@ internal static class PlayRoomApp
     /// <summary>GameFactory's job format.</summary>
     public static IJobFormat Jobs { get; } = new GameJobFormat();
 
-    /// <summary>Maps PlayRoom's own endpoints: project status, releases, board, changes, job, shot, games and
-    /// assets. All are read-only.</summary>
+    /// <summary>Adds PlayRoom's services: the app badge (<see cref="WeekBadge"/>, the open tasks you own in the
+    /// current week) on every push RoomKit sends.</summary>
+    public static void AddServices(RoomServices services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.SetPushBadge(provider => new WeekBadge(
+            provider.GetRequiredService<FactoryRoot>(),
+            provider.GetRequiredService<IConfiguration>(),
+            provider.GetRequiredService<TimeProvider>()));
+    }
+
+    /// <summary>Maps PlayRoom's own endpoints: project status, releases, board, changes, job, shot, games, assets
+    /// and week. All are read-only.</summary>
     public static void Map(RoomRoutes routes)
     {
         ArgumentNullException.ThrowIfNull(routes);
@@ -38,5 +49,6 @@ internal static class PlayRoomApp
         ShotEndpoint.Map(routes.App);
         GamesEndpoint.Map(routes.App);
         AssetsEndpoint.Map(routes.App);
+        WeekEndpoint.Map(routes.App);
     }
 }

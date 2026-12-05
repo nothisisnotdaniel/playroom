@@ -69,6 +69,28 @@ internal sealed class TempFactoryRoot : IDisposable
         return file;
     }
 
+    /// <summary>The plans folder <c>plans</c> under the root (the default of <c>FACTORY_PLANS_DIR</c>).</summary>
+    public string PlansPath => System.IO.Path.Combine(Path, "plans");
+
+    /// <summary>Writes a weekly plan <c>plans/&lt;week&gt;_&lt;from&gt;-&lt;to&gt;.json</c> in the format of RoomKit's
+    /// <c>WeekCases</c> (format 1, a Tuesday-to-Monday week) and returns its path. <paramref name="goals"/>,
+    /// <paramref name="tasks"/> and <paramref name="releases"/> are JSON arrays.</summary>
+    public string AddPlan(string week, string from, string to, string goals, string tasks, string releases)
+    {
+        string json = "{\n \"format\": 1,\n \"week\": {\"from\": \"" + from + "\", \"to\": \"" + to + "\"},\n"
+            + " \"goals\": " + goals + ",\n \"tasks\": " + tasks + ",\n \"releases\": " + releases + "\n}\n";
+        return AddPlanFile(week + "_" + from + "-" + to + ".json", json);
+    }
+
+    /// <summary>Writes a file into the plans folder as given and returns its path.</summary>
+    public string AddPlanFile(string name, string text)
+    {
+        Directory.CreateDirectory(PlansPath);
+        string file = System.IO.Path.Combine(PlansPath, name);
+        File.WriteAllText(file, text);
+        return file;
+    }
+
     /// <summary>Makes the folder a git repo on <paramref name="branch"/> with a local identity and commits
     /// everything in it.</summary>
     public static void InitGit(string folder, string branch)

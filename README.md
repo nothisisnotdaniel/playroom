@@ -19,10 +19,10 @@ and `/game rework <id> <note>` in Claude Code.
 ## Needs
 
 - .NET 10 SDK.
-- The RoomKit 0.1.0 package in the local feed at `~/Library/Application Support/RoomKit/feed` (see `nuget.config`):
+- The RoomKit 0.4.0 package in the local feed at `~/Library/Application Support/RoomKit/feed` (see `nuget.config`):
 
   ```bash
-  gh release download v0.1.0 --repo nothisisnotdaniel/roomkit --pattern RoomKit.0.1.0.nupkg --dir ~/Library/Application\ Support/RoomKit/feed
+  gh release download v0.4.0 --repo nothisisnotdaniel/roomkit --pattern RoomKit.0.4.0.nupkg --dir ~/Library/Application\ Support/RoomKit/feed
   ```
 
 ## Run it

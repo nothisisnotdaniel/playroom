@@ -145,3 +145,106 @@
   margin: 0 auto;
   padding: 0 16px 96px;
 }
+
+/* The This week view (week.js): compact rows for the phone, yours first, done tasks folded away. */
+#week {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0 16px 96px;
+}
+
+.week-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+.week-picker {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.week-arrow {
+  font: inherit;
+  font-size: 1.3rem;
+  line-height: 1;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--fg);
+}
+
+.week-arrow:disabled {
+  opacity: 0.4;
+}
+
+.week-section {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin: 12px 0;
+}
+
+.week-heading {
+  font-size: 1rem;
+  margin: 0 0 6px;
+}
+
+.week-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.week-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.week-row:last-child {
+  border-bottom: none;
+}
+
+.week-text {
+  flex: 1;
+  min-width: 10em;
+  overflow-wrap: anywhere;
+}
+
+.week-mine .week-text {
+  font-weight: 600;
+}
+
+.week-facts, .week-note {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.week-done {
+  margin-top: 6px;
+}
+
+.week-done-summary {
+  cursor: pointer;
+  color: var(--muted);
+  padding: 6px 0;
+}
+
+.week-none {
+  margin: 16px 0;
+}
