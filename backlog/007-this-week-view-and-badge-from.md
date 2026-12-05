@@ -1,4 +1,4 @@
-# 007 This week view and badge from the weekly plan (after: factory#102, factory#129)
+# 007 This week view and badge from the weekly plan (after: factory#102, factory#129, RoomKit#21)
 
 As the factory owner, I want a This week view on the phone, so that I see what the weekly plan still waits on me for wherever I am.
 
@@ -17,3 +17,5 @@ The weekly plan becomes a structured file in factory #102. On the phone the ques
 ## Notes
 
 Decided on 28 Nov 2026. Read the data from the factory, do not parse the markdown view. Works with #3 (blocked jobs badge).
+
+Changed on 5 Dec 2026: get the week from the RoomKit week resolver (RoomKit #21), not by running job.py; no Python process.
