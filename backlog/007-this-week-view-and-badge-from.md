@@ -1,4 +1,4 @@
-# 007 This week view and badge from the weekly plan (after: factory#102, factory#129, RoomKit#21)
+# 007 This week view and badge from the weekly plan (after: factory#102; factory#129; RoomKit#21)
 
 As the factory owner, I want a This week view on the phone, so that I see what the weekly plan still waits on me for wherever I am.
 
