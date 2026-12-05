@@ -17,3 +17,4 @@ Each story has one `Category: <name>` line after its story sentence, one of: fea
 - [ ] [#8](backlog/008-read-the-backlog-through-the-factory.md) Read the backlog through the factory's job.py (after: factory#115; RoomKit#18)
 - [x] [#9](backlog/009-run-the-tests-on-pull-requests.md) Run the tests on pull requests → 530-pr-tests.c6fb43f90a324c1583e4cdb3ff2c7489
 - [?] [#10](backlog/010-retry-button-when-the-week-plan.md) Retry button when the week plan cannot be read
+- [h] [#11](backlog/011-check-the-seven-bottom-tabs-on.md) Check the seven bottom tabs on a narrow phone
