@@ -42,6 +42,9 @@ internal static class JobActEndpoint
 
     public const string WriteFailed = "write_failed";
 
+    /// <summary>The longest a request waits for another one's write to finish.</summary>
+    public static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(10);
+
     private static readonly HashSet<string> KnownFields = new(StringComparer.Ordinal) { "id", "action", "round", "note" };
 
     /// <summary>Maps the route through <see cref="RoomRoutes.MapPost"/>, so RoomKit's token gate covers it.</summary>
@@ -64,7 +67,12 @@ internal static class JobActEndpoint
                 return Error(StatusCodes.Status400BadRequest, Invalid);
             }
 
-            await actLock.Gate.WaitAsync(context.RequestAborted);
+            // Bounded, so one hung volume can't queue every later POST behind it.
+            if (!await actLock.Gate.WaitAsync(LockTimeout, context.RequestAborted))
+            {
+                return Error(StatusCodes.Status500InternalServerError, WriteFailed);
+            }
+
             try
             {
                 return Act(root.Path, request, time);
@@ -178,8 +186,8 @@ internal static class JobActEndpoint
             }
 
             JobRequest written = new(request.Action, round, request.Note, JobAction.FormatTime(time.GetUtcNow()));
-            byte[] bytes = JobAction.Render(written);
-            if (bytes.Length > JobAction.MaxFileBytes)
+            byte[]? bytes = RenderOrNull(written);
+            if (bytes is null || bytes.Length > JobAction.MaxFileBytes)
             {
                 return Error(StatusCodes.Status400BadRequest, Invalid);
             }
@@ -193,11 +201,37 @@ internal static class JobActEndpoint
         }
     }
 
+    /// <summary>The field's string, or <c>null</c> when it is missing, not a string, or holds an escaped lone
+    /// surrogate (<see cref="JsonElement.GetString"/> throws then), so such text never goes further.</summary>
     private static string? StringOf(Dictionary<string, JsonElement> fields, string name)
     {
-        return fields.TryGetValue(name, out JsonElement value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
+        if (!fields.TryGetValue(name, out JsonElement value) || value.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        try
+        {
+            return value.GetString();
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The file bytes, or <c>null</c> when the text can't be encoded (a lone surrogate, which
+    /// <see cref="BacklogEditor.CleanNote"/> already refuses; kept as a second guard).</summary>
+    private static byte[]? RenderOrNull(JobRequest request)
+    {
+        try
+        {
+            return JobAction.Render(request);
+        }
+        catch (System.Text.EncoderFallbackException)
+        {
+            return null;
+        }
     }
 
     /// <summary>True for <c>application/json</c> with no charset or <c>utf-8</c>.</summary>

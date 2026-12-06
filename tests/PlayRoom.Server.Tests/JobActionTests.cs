@@ -61,6 +61,8 @@ public sealed class JobActionTests
     [InlineData("[{\"action\":\"approve\"}]")]
     [InlineData("not json")]
     [InlineData("")]
+    [InlineData("{\"action\":\"rework\",\"round\":1,\"note\":\"\\ud800\",\"requested\":\"2026-12-05T21:30:15Z\"}")]
+    [InlineData("{\"action\":\"\\udc00\",\"round\":1,\"requested\":\"2026-12-05T21:30:15Z\"}")]
     public void Parse_RefusesABadSchema(string text)
     {
         Assert.Null(JobAction.Parse(Utf8.GetBytes(text)));

@@ -98,6 +98,7 @@ public sealed class BoardApiTests
     [Theory]
     [InlineData("{\"action\":\"rework\",\"round\":3,\"note\":\"Again\",\"requested\":\"2026-12-05T21:30:15Z\"}", "rework")]
     [InlineData("{\"action\":\"rework\",\"round\":3,\"requested\":\"2026-12-05T21:30:15Z\"}", "unreadable")]
+    [InlineData("{\"action\":\"rework\",\"round\":3,\"note\":\"\\ud800\",\"requested\":\"2026-12-05T21:30:15Z\"}", "unreadable")]
     public async Task Board_RequestIsTheActionOrUnreadable(string file, string expected)
     {
         using TempFactoryRoot root = new();

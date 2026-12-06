@@ -205,6 +205,9 @@ public sealed class JobActApiTests
     [InlineData("{\"id\":\"" + GameSamples.HumanId + "\",\"action\":\"rework\",\"round\":3,\"note\":\"   \"}")]
     [InlineData("{\"id\":\"" + GameSamples.HumanId + "\",\"action\":\"rework\",\"round\":3,\"note\":null}")]
     [InlineData("{\"id\":\"" + GameSamples.HumanId + "\",\"action\":\"rework\",\"round\":3,\"note\":\"a\\u0007b\"}")]
+    [InlineData("{\"id\":\"" + GameSamples.HumanId + "\",\"action\":\"rework\",\"round\":3,\"note\":\"a\\ud800b\"}")]
+    [InlineData("{\"id\":\"\\ud800\",\"action\":\"approve\",\"round\":3}")]
+    [InlineData("{\"id\":\"" + GameSamples.HumanId + "\",\"action\":\"\\udc00\",\"round\":3}")]
     public async Task BadBody_IsInvalid(string body)
     {
         using TempFactoryRoot root = NewRoot();

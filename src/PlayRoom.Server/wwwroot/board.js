@@ -1,7 +1,8 @@
 "use strict";
 
 // Jobs board and job page for GameFactory jobs: stages from spike to approve, the design check, six reviewers and a
-// playtest result per round. The playtest panel, verdict and follow-up come from play.js; the "Your decision" section of a needs-human job from act.js. Loaded before app.js, which owns routing and the shared helpers (element, asText,
+// playtest result per round. The playtest panel, verdict and follow-up come from play.js; the "Your decision" section
+// of a needs-human job from act.js. Loaded before app.js, which owns routing and the shared helpers (element, asText,
 // asList, asNumber, renderBlock, storyHash); those are only called after both scripts have run.
 // Everything is built with createElement and textContent; fixed texts only, never server or exception text.
 

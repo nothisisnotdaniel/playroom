@@ -238,6 +238,7 @@ public sealed class JobApiTests
     [InlineData("oversize")]
     [InlineData("schema")]
     [InlineData("time")]
+    [InlineData("surrogate")]
     public async Task Job_RequestIsUnreadableForABadFile(string kind)
     {
         using TempFactoryRoot root = new();
@@ -263,6 +264,10 @@ public sealed class JobApiTests
                 break;
             case "schema":
                 root.AddHumanJson(GameSamples.HumanId, "{\"action\":\"approve\",\"round\":3,\"requested\":\"2026-12-05T21:30:15Z\",\"by\":\"me\"}");
+                break;
+            case "surrogate":
+                root.AddHumanJson(GameSamples.HumanId,
+                    "{\"action\":\"rework\",\"round\":3,\"note\":\"a\\ud800b\",\"requested\":\"2026-12-05T21:30:15Z\"}");
                 break;
             default:
                 root.AddHumanJson(GameSamples.HumanId, "{\"action\":\"approve\",\"round\":3,\"requested\":\"yesterday\"}");

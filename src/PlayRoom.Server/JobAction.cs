@@ -205,11 +205,23 @@ internal static partial class JobAction
         text.Append('"');
     }
 
+    /// <summary>The field's string, or <c>null</c> when it is missing, not a string, or holds an escaped lone
+    /// surrogate (<see cref="JsonElement.GetString"/> throws then), so such text never goes further.</summary>
     private static string? StringOf(Dictionary<string, JsonElement> fields, string name)
     {
-        return fields.TryGetValue(name, out JsonElement value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
+        if (!fields.TryGetValue(name, out JsonElement value) || value.ValueKind != JsonValueKind.String)
+        {
+            return null;
+        }
+
+        try
+        {
+            return value.GetString();
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     private static int? RoundOf(Dictionary<string, JsonElement> fields)

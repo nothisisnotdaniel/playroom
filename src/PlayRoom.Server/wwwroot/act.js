@@ -156,7 +156,8 @@ async function sendJobAction(job, body) {
     : ActErrors.failed;
   showActStatus(text, true);
   if (body.action === "rework") {
-    // The draft stays; the page catches up once the note is cleared or left (releaseHeldJobRefresh).
+    // The draft stays; the page catches up once the note is cleared or left (releaseHeldJobRefresh). Until then it
+    // may show an old view even when the job no longer needs you: the draft matters more.
     jobRefreshHeld = true;
   } else if (response !== null) {
     // The page may be out of date (another request, another stage): show what the server holds, with the error.
