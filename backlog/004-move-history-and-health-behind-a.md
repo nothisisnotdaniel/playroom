@@ -11,3 +11,7 @@ Replace the History and Health tabs with a More button that opens a small menu w
 ## Why
 
 PlayRoom has six tabs at phone width, more than ControlRoom's four plus More, so the labels get cramped.
+
+## Notes
+
+Backlog grooming 2026-12-06: after the change, check the bottom tabs on a narrow phone (was [h] #11).
