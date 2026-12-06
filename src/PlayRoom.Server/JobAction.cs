@@ -207,7 +207,7 @@ internal static partial class JobAction
 
     /// <summary>The field's string, or <c>null</c> when it is missing, not a string, or holds an escaped lone
     /// surrogate (<see cref="JsonElement.GetString"/> throws then), so such text never goes further.</summary>
-    private static string? StringOf(Dictionary<string, JsonElement> fields, string name)
+    internal static string? StringOf(Dictionary<string, JsonElement> fields, string name)
     {
         if (!fields.TryGetValue(name, out JsonElement value) || value.ValueKind != JsonValueKind.String)
         {

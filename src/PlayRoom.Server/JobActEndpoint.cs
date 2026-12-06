@@ -113,8 +113,8 @@ internal static class JobActEndpoint
             return null;
         }
 
-        string? id = StringOf(fields, "id");
-        string? action = StringOf(fields, "action");
+        string? id = JobAction.StringOf(fields, "id");
+        string? action = JobAction.StringOf(fields, "action");
         if (id is null || action is null
             || !fields.TryGetValue("round", out JsonElement roundValue)
             || roundValue.ValueKind != JsonValueKind.Number
@@ -131,7 +131,7 @@ internal static class JobActEndpoint
 
         if (action == JobAction.Rework)
         {
-            string? note = BacklogEditor.CleanNote(StringOf(fields, "note"));
+            string? note = BacklogEditor.CleanNote(JobAction.StringOf(fields, "note"));
             return note is null ? null : new JobActRequest(id, action, round, note);
         }
 
@@ -198,25 +198,6 @@ internal static class JobActEndpoint
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return Error(StatusCodes.Status500InternalServerError, WriteFailed);
-        }
-    }
-
-    /// <summary>The field's string, or <c>null</c> when it is missing, not a string, or holds an escaped lone
-    /// surrogate (<see cref="JsonElement.GetString"/> throws then), so such text never goes further.</summary>
-    private static string? StringOf(Dictionary<string, JsonElement> fields, string name)
-    {
-        if (!fields.TryGetValue(name, out JsonElement value) || value.ValueKind != JsonValueKind.String)
-        {
-            return null;
-        }
-
-        try
-        {
-            return value.GetString();
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
         }
     }
 
