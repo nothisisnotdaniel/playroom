@@ -13,8 +13,10 @@ that you open in a browser, or add to your iPhone's home screen. The app shows:
 - **Assets:** each game's asset ledger (`ASSETS.md`). Unlisted files and licences that aren't allowed are marked.
 - Plus RoomKit's capture, history, health and push notifications.
 
-PlayRoom reads the factory and never changes its jobs. To approve a job or send it back, use `/game approve <id>`
-and `/game rework <id> <note>` in Claude Code.
+PlayRoom reads the factory and only writes a job's request file. On the page of a job that needs you, "Your decision"
+lets you approve it or send it back with a one-line note (from the phone too): PlayRoom writes the request to the job's
+`human.json` and runs nothing; the next `/game` session for that game acts on it. Cancel request deletes the file
+again. `/game approve <id>` and `/game rework <id> <note>` in Claude Code still work as before.
 
 ## Needs
 

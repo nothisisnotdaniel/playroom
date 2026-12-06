@@ -1,7 +1,7 @@
 "use strict";
 
 // Jobs board and job page for GameFactory jobs: stages from spike to approve, the design check, six reviewers and a
-// playtest result per round. The playtest panel, verdict and follow-up come from play.js. Loaded before app.js, which owns routing and the shared helpers (element, asText,
+// playtest result per round. The playtest panel, verdict and follow-up come from play.js; the "Your decision" section of a needs-human job from act.js. Loaded before app.js, which owns routing and the shared helpers (element, asText,
 // asList, asNumber, renderBlock, storyHash); those are only called after both scripts have run.
 // Everything is built with createElement and textContent; fixed texts only, never server or exception text.
 
@@ -14,6 +14,8 @@ const BoardTexts = {
   recordUnreadable: "Can't read this record.",
   noRecords: "No records yet.",
   needsYou: "Needs you",
+  approveSent: "Approve sent",
+  reworkSent: "Rework sent",
   stuck: "Stuck",
   allProjects: "All projects",
   back: "Back",
@@ -107,6 +109,8 @@ let openJobId = null;
 let openJobEntry = null;
 let openJobRecord = null;
 let jobRequest = 0;
+// Set when a live refresh of the job page was held back because the decision section (act.js) was in use.
+let jobRefreshHeld = false;
 
 function readSavedProject() {
   try {
@@ -384,6 +388,10 @@ function renderCard(job) {
   card.appendChild(element("span", "card-title", asText(job.title) || id));
   if (job.stage === "needs-human") {
     card.appendChild(element("span", "chip chip-human card-request", BoardTexts.needsYou));
+    const sent = requestChipText(job);
+    if (sent) {
+      card.appendChild(element("span", "chip chip-sent card-request", sent));
+    }
   }
   const flags = flagTexts(job);
   if (flags.length > 0) {
@@ -418,6 +426,20 @@ function renderCard(job) {
   foot.appendChild(element("span", "card-facts", facts.join(" · ")));
   card.appendChild(foot);
   return card;
+}
+
+// The card's chip for a request waiting in a needs-human job's human.json (act.js writes it), or "".
+function requestChipText(job) {
+  if (job.stage !== "needs-human") {
+    return "";
+  }
+  if (job.request === "approve") {
+    return BoardTexts.approveSent;
+  }
+  if (job.request === "rework") {
+    return BoardTexts.reworkSent;
+  }
+  return "";
 }
 
 function sectionHeading(label, count) {
@@ -872,6 +894,7 @@ function rememberBoardScroll() {
 
 function leaveJob() {
   jobRequest += 1;
+  jobRefreshHeld = false;
   openJobId = null;
   openJobEntry = null;
   openJobRecord = null;
@@ -1026,6 +1049,11 @@ function renderJobPage(data) {
   if (state.childElementCount > 0) {
     article.appendChild(state);
   }
+  // The "Your decision" section (act.js), only for a needs-human job.
+  const decision = renderJobDecision(data);
+  if (decision) {
+    article.appendChild(decision);
+  }
   const agents = renderAgents(asList(data && data.agents));
   if (agents) {
     article.appendChild(agents);
@@ -1071,7 +1099,9 @@ function renderJobPage(data) {
   return title;
 }
 
-async function loadJob(id, refresh) {
+// Loads the job page. A refresh keeps the scroll position; a live refresh (not forced) waits while the decision
+// section is in use (jobDecisionBusy in act.js) and runs from releaseHeldJobRefresh once it is free.
+async function loadJob(id, refresh, force) {
   jobRequest += 1;
   const request = jobRequest;
   if (!refresh) {
@@ -1101,6 +1131,11 @@ async function loadJob(id, refresh) {
   if (request !== jobRequest) {
     return;
   }
+  if (refresh && !force && jobDecisionBusy()) {
+    jobRefreshHeld = true;
+    return;
+  }
+  jobRefreshHeld = false;
   openJobEntry = JSON.stringify(data && data.job);
   const scroll = window.scrollY;
   const title = renderJobPage(data);
@@ -1108,6 +1143,13 @@ async function loadJob(id, refresh) {
     window.scrollTo(0, scroll);
   } else {
     title.focus({ preventScroll: true });
+  }
+}
+
+// Runs a live refresh of the open job page that was held while the decision section was in use.
+function releaseHeldJobRefresh() {
+  if (jobRefreshHeld && openJobId !== null) {
+    loadJob(openJobId, true);
   }
 }
 

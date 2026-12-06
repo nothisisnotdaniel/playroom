@@ -14,7 +14,6 @@ public sealed class WebAppTests
         Assert.Contains("<title>PlayRoom</title>", index, StringComparison.Ordinal);
         Assert.Contains("/play.js", index, StringComparison.Ordinal);
         Assert.Contains("/play.css", index, StringComparison.Ordinal);
-        Assert.DoesNotContain("act.js", index, StringComparison.Ordinal);
         Assert.Contains("id=\"games\"", index, StringComparison.Ordinal);
         Assert.Contains("id=\"assets\"", index, StringComparison.Ordinal);
         Assert.Contains("id=\"feel-checks\"", index, StringComparison.Ordinal);
@@ -23,6 +22,7 @@ public sealed class WebAppTests
 
     [Theory]
     [InlineData("/board.js")]
+    [InlineData("/act.js")]
     [InlineData("/app.js")]
     [InlineData("/play.js")]
     [InlineData("/room.js")]
@@ -169,6 +169,71 @@ public sealed class WebAppTests
             week,
             StringComparison.Ordinal);
         Assert.Contains("task && task.owner === WeekOwner && task.status !== \"done\"", week, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Act_IsLoadedAfterBoardJsAndCached()
+    {
+        string index = await GetText("/");
+        string room = await GetText("/room.js");
+
+        Assert.Contains("<script src=\"/board.js\" defer></script>\n  <script src=\"/act.js\" defer></script>\n", index,
+            StringComparison.Ordinal);
+        Assert.True(
+            index.IndexOf("/act.js", StringComparison.Ordinal) < index.IndexOf("/app.js", StringComparison.Ordinal),
+            "act.js loads before app.js");
+        Assert.Contains("  \"/board.js\",\n  \"/act.js\",\n", room, StringComparison.Ordinal);
+        Assert.DoesNotContain("const CacheVersion = \"v4\";", room, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Act_HasTheDecisionSectionWithFixedTexts()
+    {
+        string act = await GetText("/act.js");
+
+        Assert.Contains("const ActRoute = \"/api/job/act\";", act, StringComparison.Ordinal);
+        Assert.Contains("heading: \"Your decision\"", act, StringComparison.Ordinal);
+        Assert.Contains("hintStart: \"Nothing happens until the next /game session for \"", act, StringComparison.Ordinal);
+        Assert.Contains("hintEnd: \" runs.\"", act, StringComparison.Ordinal);
+        Assert.Contains("ActTexts.hintStart + actProject(job) + ActTexts.hintEnd", act, StringComparison.Ordinal);
+        Assert.Contains("waitingStart: \"Waiting for the next /game session for \"", act, StringComparison.Ordinal);
+        Assert.Contains("ActTexts.waitingStart + actProject(job) + \": \" + label + (when ? ActTexts.sent + when : \"\")",
+            act, StringComparison.Ordinal);
+        Assert.Contains("approveSent: \"Approve\"", act, StringComparison.Ordinal);
+        Assert.Contains("reworkSent: \"Rework\"", act, StringComparison.Ordinal);
+        Assert.Contains("sent: \" sent \"", act, StringComparison.Ordinal);
+        Assert.Contains("cancel: \"Cancel request\"", act, StringComparison.Ordinal);
+        Assert.Contains("noteTooLong: \"Shorten your note to 1,000 characters or fewer.\"", act, StringComparison.Ordinal);
+        Assert.Contains("const ActNoteMaxLength = 1000;", act, StringComparison.Ordinal);
+        // Approve only after a confirm; Send off while the note is blank or too long.
+        Assert.Contains("if (window.confirm(ActTexts.confirmApprove)) {", act, StringComparison.Ordinal);
+        Assert.Contains("send.disabled = true;", act, StringComparison.Ordinal);
+        Assert.Contains("send.disabled = actSending || state.empty || state.tooLong;", act, StringComparison.Ordinal);
+        // One fixed text per error code.
+        foreach (string code in new[] { "invalid", "\"not found\"", "not_waiting", "changed", "pending", "not_pending", "write_failed" })
+        {
+            Assert.Contains("  " + code + ": \"", act, StringComparison.Ordinal);
+        }
+
+        // The note is shown as text only.
+        Assert.Contains("element(\"p\", \"act-note-text\", note)", act, StringComparison.Ordinal);
+        Assert.DoesNotContain("innerHTML", act, StringComparison.Ordinal);
+        Assert.DoesNotContain("insertAdjacentHTML", act, StringComparison.Ordinal);
+        Assert.DoesNotContain("outerHTML", act, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Board_MountsTheDecisionAndShowsTheSentChip()
+    {
+        string board = await GetText("/board.js");
+
+        Assert.Contains("const decision = renderJobDecision(data);", board, StringComparison.Ordinal);
+        Assert.Contains("approveSent: \"Approve sent\"", board, StringComparison.Ordinal);
+        Assert.Contains("reworkSent: \"Rework sent\"", board, StringComparison.Ordinal);
+        Assert.Contains("element(\"span\", \"chip chip-sent card-request\", sent)", board, StringComparison.Ordinal);
+        // A live refresh waits while a note is typed, the section has focus or a send runs.
+        Assert.Contains("if (refresh && !force && jobDecisionBusy()) {", board, StringComparison.Ordinal);
+        Assert.DoesNotContain("innerHTML", board, StringComparison.Ordinal);
     }
 
     private static async Task<string> GetText(string path)

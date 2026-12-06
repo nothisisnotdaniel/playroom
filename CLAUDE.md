@@ -7,7 +7,8 @@ Every agent reads this file before working on PlayRoom. Keep it short and accura
   home-screen PWA): jobs with their playtest results and screenshots, the backlogs with feel checks, one card per
   game, and each game's asset ledger. It is built on **RoomKit 0.4.0** (from `nothisisnotdaniel/roomkit`, restored from the local folder feed `~/Library/Application Support/RoomKit/feed`) the same way ControlRoom is: RoomKit gives the
   host, token gate, `Host` check, CSP, push, update check, backlogs, stories, search, capture, history and doctor;
-  PlayRoom adds GameFactory's job format (`GameJobFormat`, `IJobFormat`) and its own read-only endpoints.
+  PlayRoom adds GameFactory's job format (`GameJobFormat`, `IJobFormat`), its own read-only endpoints and the one
+  write endpoint `POST /api/job/act`.
 - **Shared code comes from RoomKit only.** Never copy RoomKit's (or ControlRoom's) source into this repo. A change
   that belongs to every room goes to RoomKit; PlayRoom takes a new package version.
 - **Identity, which must never clash with ControlRoom:** port `8110`, data folder
@@ -19,17 +20,24 @@ Every agent reads this file before working on PlayRoom. Keep it short and accura
   live inside the factory root). Jobs are `<root>/factory/jobs/<id>/state.json` with ids matching
   `\A[0-9]{3,6}-[a-z0-9-]{1,80}\.[0-9a-f]{32}\z`; games are top-level folders with `CLAUDE.md` and `backlog.md`.
   The meaning of every field and record is in GameFactory's `docs/design.md`.
-- **Read-only toward the factory:** PlayRoom never writes `state.json`, job records, playtest files or assets.
-  Approve and rework stay with `/game approve <id>` and `/game rework <id> <note>`. The only writes are RoomKit's
-  own backlog edits and capture drafts. Git runs only through RoomKit or with fixed argument lists
+- **Read-only toward the factory, except a job's request file:** PlayRoom never writes `state.json`, job records,
+  playtest files or assets. The one write into a job folder is `factory/jobs/<id>/human.json` (ControlRoom's request
+  format, `JobAction`): `POST /api/job/act` (`JobActEndpoint`, one server-wide `JobActLock`) writes it for a
+  `needs-human` job (approve or rework with a note) or deletes it (cancel), through `SafeFileWriter` only, never
+  through a symlink; the next `/game` session acts on it (`/game approve` and `/game rework` still work). The other
+  writes are RoomKit's own backlog edits and capture drafts. Git runs only through RoomKit or with fixed argument lists
   (`ArgumentList`), never through a shell, and never with input from a request except validated names.
-- **Endpoints (all `GET`, all behind the token):** `/api/status`, `/api/releases`, `/api/board`, `/api/changes`,
-  `/api/job?id=`, `/api/shot?id=&round=&name=` (a PNG from `round-<n>/shots/`, names checked, no symlinks),
+- **Endpoints (all behind the token; all `GET` except `POST /api/job/act`, mapped with `RoomRoutes.MapPost`):**
+  `/api/status`, `/api/releases`, `/api/board` (a `needs-human` job carries `request`), `/api/changes` (the jobs
+  fingerprint watches `state.json` and `human.json`), `/api/job?id=` (with `request`, the parsed `human.json`),
+  `/api/job/act` (body `{"id","action","round"[,"note"]}`, JSON, at most 8 KiB), `/api/shot?id=&round=&name=` (a PNG from `round-<n>/shots/`, names checked, no symlinks),
   `/api/games`, `/api/assets?project=` and `/api/week[?week=YYYYWW]` (the weekly plan resolved in process by
   RoomKit's `WeekPlanReader`, never Python; plans from `FACTORY_PLANS_DIR`, default `<root>/plans`; today is the DI
   `TimeProvider`'s local date). The app badge (`WeekBadge`, set with `SetPushBadge` in `PlayRoomApp.AddServices`,
   which both `Program.cs` and `ServerApp` pass) counts the current week's open tasks you own.
-- **Web app:** `src/PlayRoom.Server/wwwroot/` (`app.js`, `board.js`, `play.js`, `room.js` and the rest). Shots are
+- **Web app:** `src/PlayRoom.Server/wwwroot/` (`app.js`, `board.js`, `act.js`, `play.js`, `room.js` and the rest).
+  `act.js` (after `board.js`) draws the "Your decision" section of a `needs-human` job; a live refresh of the job
+  page waits while it is in use (`jobDecisionBusy`). Shots are
   fetched with the token and drawn on a `<canvas>`, because RoomKit's CSP allows only `img-src 'self'`. Any change
   to a shell file (the files `room.js` lists) needs a new `CacheVersion` in `room.js` and a new line
   `<version> <sha256>` in `tests/PlayRoom.Server.Tests/shell-cache.ledger`; the failing test prints the hash.

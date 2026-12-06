@@ -198,6 +198,83 @@ public sealed class JobApiTests
         Assert.Equal("{\"error\":\"not found\"}", await response.Content.ReadAsStringAsync());
     }
 
+    [Fact]
+    public async Task Job_RequestIsNullWithoutAFile()
+    {
+        using TempFactoryRoot root = new();
+        GameSamples.AddGame(root);
+        GameSamples.AddHumanJob(root);
+
+        using JsonDocument document = await Get(root, GameSamples.HumanId);
+
+        Assert.Equal(JsonValueKind.Null, document.RootElement.GetProperty("request").ValueKind);
+        Assert.Equal(JsonValueKind.Null, document.RootElement.GetProperty("job").GetProperty("request").ValueKind);
+    }
+
+    [Fact]
+    public async Task Job_RequestIsTheParsedFile()
+    {
+        using TempFactoryRoot root = new();
+        GameSamples.AddGame(root);
+        GameSamples.AddHumanJob(root);
+        root.AddHumanJson(GameSamples.HumanId,
+            "{\"action\":\"rework\",\"round\":3,\"note\":\"Less <b>floaty</b> 🙂\",\"requested\":\"2026-12-05T21:30:15Z\"}\n");
+
+        using JsonDocument document = await Get(root, GameSamples.HumanId);
+        JsonElement request = document.RootElement.GetProperty("request");
+
+        Assert.Equal(["action", "round", "note", "requested"], request.EnumerateObject().Select(p => p.Name));
+        Assert.Equal("rework", request.GetProperty("action").GetString());
+        Assert.Equal(3, request.GetProperty("round").GetInt32());
+        Assert.Equal("Less <b>floaty</b> 🙂", request.GetProperty("note").GetString());
+        Assert.Equal("2026-12-05T21:30:15Z", request.GetProperty("requested").GetString());
+        Assert.Equal("rework", document.RootElement.GetProperty("job").GetProperty("request").GetString());
+    }
+
+    [Theory]
+    [InlineData("link")]
+    [InlineData("dangling")]
+    [InlineData("folder")]
+    [InlineData("oversize")]
+    [InlineData("schema")]
+    [InlineData("time")]
+    public async Task Job_RequestIsUnreadableForABadFile(string kind)
+    {
+        using TempFactoryRoot root = new();
+        GameSamples.AddGame(root);
+        GameSamples.AddHumanJob(root);
+        string path = root.HumanJsonPath(GameSamples.HumanId);
+        const string Good = "{\"action\":\"approve\",\"round\":3,\"requested\":\"2026-12-05T21:30:15Z\"}";
+        switch (kind)
+        {
+            case "link":
+                string target = Path.Combine(root.Path, "elsewhere.json");
+                File.WriteAllText(target, Good);
+                File.CreateSymbolicLink(path, target);
+                break;
+            case "dangling":
+                File.CreateSymbolicLink(path, Path.Combine(root.Path, "missing.json"));
+                break;
+            case "folder":
+                Directory.CreateDirectory(path);
+                break;
+            case "oversize":
+                root.AddHumanJson(GameSamples.HumanId, Good + new string(' ', 4 * 1024));
+                break;
+            case "schema":
+                root.AddHumanJson(GameSamples.HumanId, "{\"action\":\"approve\",\"round\":3,\"requested\":\"2026-12-05T21:30:15Z\",\"by\":\"me\"}");
+                break;
+            default:
+                root.AddHumanJson(GameSamples.HumanId, "{\"action\":\"approve\",\"round\":3,\"requested\":\"yesterday\"}");
+                break;
+        }
+
+        using JsonDocument document = await Get(root, GameSamples.HumanId);
+
+        Assert.Equal("{\"action\":\"unreadable\"}", document.RootElement.GetProperty("request").GetRawText());
+        Assert.Equal("unreadable", document.RootElement.GetProperty("job").GetProperty("request").GetString());
+    }
+
     internal static async Task<JsonDocument> Get(TempFactoryRoot root, string id)
     {
         using ServerFactory factory = new(root.Path);

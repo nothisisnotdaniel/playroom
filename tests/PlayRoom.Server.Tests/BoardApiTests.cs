@@ -73,6 +73,44 @@ public sealed class BoardApiTests
         Assert.DoesNotContain("rm -rf", document.RootElement.GetRawText(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Board_NeedsHumanJobsCarryTheirRequestOthersNull()
+    {
+        using TempFactoryRoot root = new();
+        GameSamples.AddGame(root);
+        GameSamples.AddJob(root);
+        GameSamples.AddHumanJob(root);
+        root.AddJob(GameSamples.PrototypeId, GameSamples.PrototypeState);
+        const string Approve = "{\"action\":\"approve\",\"round\":3,\"requested\":\"2026-12-05T21:30:15Z\"}\n";
+        root.AddHumanJson(GameSamples.HumanId, Approve);
+        // A request file on a job that is not needs-human is never shown.
+        root.AddHumanJson(GameSamples.JobId, Approve);
+
+        using JsonDocument document = await Get(root);
+        Dictionary<string, JsonElement> jobs = document.RootElement.GetProperty("jobs").EnumerateArray()
+            .ToDictionary(j => j.GetProperty("id").GetString()!, j => j.GetProperty("request"));
+
+        Assert.Equal("approve", jobs[GameSamples.HumanId].GetString());
+        Assert.Equal(JsonValueKind.Null, jobs[GameSamples.JobId].ValueKind);
+        Assert.Equal(JsonValueKind.Null, jobs[GameSamples.PrototypeId].ValueKind);
+    }
+
+    [Theory]
+    [InlineData("{\"action\":\"rework\",\"round\":3,\"note\":\"Again\",\"requested\":\"2026-12-05T21:30:15Z\"}", "rework")]
+    [InlineData("{\"action\":\"rework\",\"round\":3,\"requested\":\"2026-12-05T21:30:15Z\"}", "unreadable")]
+    public async Task Board_RequestIsTheActionOrUnreadable(string file, string expected)
+    {
+        using TempFactoryRoot root = new();
+        GameSamples.AddGame(root);
+        GameSamples.AddHumanJob(root);
+        root.AddHumanJson(GameSamples.HumanId, file);
+
+        using JsonDocument document = await Get(root);
+
+        Assert.Equal(expected, document.RootElement.GetProperty("jobs").EnumerateArray().Single()
+            .GetProperty("request").GetString());
+    }
+
     private static async Task<JsonDocument> Get(TempFactoryRoot root)
     {
         using ServerFactory factory = new(root.Path);
