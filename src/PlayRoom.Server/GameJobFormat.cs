@@ -18,8 +18,9 @@ internal sealed class GameJobFormat : IJobFormat
     /// <summary>Every stage, in state.py's order.</summary>
     private static readonly string[] All = [.. Active, .. Blocked, Done];
 
-    /// <summary>The files whose changes the change fingerprint watches.</summary>
-    private static readonly string[] Records = [GameJobReader.StateFileName];
+    /// <summary>The files whose changes the change fingerprint watches: the state, and the request file the job page
+    /// writes (<see cref="JobAction"/>), so a request shows on every open page.</summary>
+    private static readonly string[] Records = [GameJobReader.StateFileName, JobAction.FileName];
 
     public string JobsFolderPath => "factory/jobs";
 

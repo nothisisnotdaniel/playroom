@@ -88,6 +88,18 @@ internal static class GameSamples
     public const string Verdict =
         "VERDICT: KEEP\n\nThe hook is fun.\n\n## Follow-up item\n\nTitle: Grapple hook\n";
 
+    /// <summary>A job that waits for the owner's decision on round 3.</summary>
+    public const string HumanId = "003-double-jump.00112233445566778899aabbccddeeff";
+
+    public const string HumanState =
+        "{\"project\":\"Hopper\",\"title\":\"Double jump\",\"stage\":\"needs-human\",\"round\":3,"
+        + "\"note\":\"Reviewers disagree on the art.\"}";
+
+    /// <summary>The instant the request tests' clock reads, and its <c>requested</c> text.</summary>
+    public static readonly DateTimeOffset RequestTime = new(2026, 12, 5, 21, 30, 15, TimeSpan.Zero);
+
+    public const string RequestedText = "2026-12-05T21:30:15Z";
+
     /// <summary>A 1×1 opaque RGB PNG.</summary>
     public static byte[] Png { get; } = MakePng();
 
@@ -121,6 +133,15 @@ internal static class GameSamples
         root.AddRecord(JobId, "decision.md", "ESCALATE\n");
         root.AddShot(JobId, 2, "start-first-frame.png", Png);
         root.AddShot(JobId, 2, "level-1.png", Png);
+    }
+
+    /// <summary>Adds the <c>needs-human</c> job <see cref="HumanId"/> (with <paramref name="stateJson"/> instead of
+    /// <see cref="HumanState"/> when given) and returns its folder.</summary>
+    public static string AddHumanJob(TempFactoryRoot root, string? stateJson = null)
+    {
+        string folder = root.AddJob(HumanId, stateJson ?? HumanState);
+        root.AddRecord(HumanId, "decision.md", "ESCALATE\n");
+        return folder;
     }
 
     private static byte[] MakePng()

@@ -59,6 +59,20 @@ internal sealed class TempFactoryRoot : IDisposable
         return AddFile(System.IO.Path.Combine(JobsPath, id), relativePath, text);
     }
 
+    /// <summary>The path of the job's request file <c>human.json</c>.</summary>
+    public string HumanJsonPath(string id)
+    {
+        return System.IO.Path.Combine(JobsPath, id, "human.json");
+    }
+
+    /// <summary>Writes the job's request file <c>human.json</c> as these exact UTF-8 bytes and returns its path.</summary>
+    public string AddHumanJson(string id, string text)
+    {
+        string file = HumanJsonPath(id);
+        File.WriteAllBytes(file, new System.Text.UTF8Encoding(false).GetBytes(text));
+        return file;
+    }
+
     /// <summary>Writes a screenshot into the job's <c>round-&lt;n&gt;/shots/</c> and returns its path.</summary>
     public string AddShot(string id, int round, string name, byte[] bytes)
     {

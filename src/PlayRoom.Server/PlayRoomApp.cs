@@ -37,7 +37,8 @@ internal static class PlayRoomApp
     }
 
     /// <summary>Maps PlayRoom's own endpoints: project status, releases, board, changes, job, shot, games, assets
-    /// and week. All are read-only.</summary>
+    /// and week, all read-only, and the one <c>POST</c> route <see cref="JobActEndpoint"/>, which only writes or
+    /// deletes a job's request file <c>human.json</c>.</summary>
     public static void Map(RoomRoutes routes)
     {
         ArgumentNullException.ThrowIfNull(routes);
@@ -46,6 +47,7 @@ internal static class PlayRoomApp
         BoardEndpoint.Map(routes.App);
         ChangesEndpoint.Map(routes.App);
         JobEndpoint.Map(routes.App);
+        JobActEndpoint.Map(routes);
         ShotEndpoint.Map(routes.App);
         GamesEndpoint.Map(routes.App);
         AssetsEndpoint.Map(routes.App);

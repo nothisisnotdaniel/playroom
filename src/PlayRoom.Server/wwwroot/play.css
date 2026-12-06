@@ -248,3 +248,16 @@
 .week-none {
   margin: 16px 0;
 }
+
+/* The "Your decision" section (act.js) on top of RoomKit's .act styles: the note's limit and the sending state. */
+.act-hint.act-hint-error {
+  color: var(--error);
+}
+
+.act-note[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.act-note:read-only {
+  opacity: 0.6;
+}
