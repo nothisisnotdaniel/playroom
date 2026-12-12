@@ -1,12 +1,17 @@
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace PlayRoom.Server.Tests;
 
 /// <summary>Hosts PlayRoom in memory (no real port) with <c>FactoryRoot</c> set to a temporary root and the token
 /// file in its own temp folder (never the real one), deleted on dispose. Clients send
-/// <c>Host: 127.0.0.1:8110</c>. The running version is <c>dev</c>, which never checks for updates.</summary>
+/// <c>Host: 127.0.0.1:8110</c>. The running version is <c>dev</c>, which never checks for updates. Plans are read from
+/// <c>&lt;root&gt;/plans</c> (an empty <c>FACTORY_PLANS_DIR</c>, never the environment's). When a clock is given, it
+/// replaces RoomKit's <see cref="TimeProvider"/>.</summary>
 internal sealed class ServerFactory : WebApplicationFactory<Program>
 {
     /// <summary>RoomKit's setting for the token file and the file's name (RoomKit's <c>AccessToken</c> is
@@ -19,9 +24,12 @@ internal sealed class ServerFactory : WebApplicationFactory<Program>
 
     private readonly string tokenFolder;
 
-    public ServerFactory(string factoryRoot)
+    private readonly TimeProvider? time;
+
+    public ServerFactory(string factoryRoot, TimeProvider? time = null)
     {
         this.factoryRoot = factoryRoot;
+        this.time = time;
         // The in-memory host's default Host is "localhost" with no port, which the Host check refuses.
         ClientOptions.BaseAddress = new Uri("http://127.0.0.1:8110/");
         tokenFolder = Path.Combine(Path.GetTempPath(), "playroom-token-" + Guid.NewGuid().ToString("N"));
@@ -52,6 +60,15 @@ internal sealed class ServerFactory : WebApplicationFactory<Program>
         builder.UseSetting("FactoryRoot", factoryRoot);
         builder.UseSetting(TokenFileKey, TokenFile);
         builder.UseSetting(FactoryBacklog.ConfigKey, factoryRoot.TrimEnd('/', '\\') + "-factory-develop");
+        builder.UseSetting(WeekPlanReader.PlansConfigKey, string.Empty);
+        if (time is not null)
+        {
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton(time);
+            });
+        }
     }
 
     protected override void Dispose(bool disposing)

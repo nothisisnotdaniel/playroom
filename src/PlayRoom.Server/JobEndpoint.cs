@@ -11,14 +11,16 @@ internal sealed record JobRecord(string Name, string Label, bool Readable, IRead
 /// orchestrator added it, its backlog number and mark (<c>?</c> while it waits for approval).</summary>
 internal sealed record FollowUp(string Title, int? Number, string? Mark);
 
-/// <summary>The <c>GET /api/job</c> response.</summary>
+/// <summary>The <c>GET /api/job</c> response. <c>Request</c> is the job's <c>human.json</c> (<see cref="JobAction.Read"/>):
+/// <c>null</c> without one.</summary>
 internal sealed record JobResponse(
     GameJob Job,
     IReadOnlyList<JobRecord> Records,
     IReadOnlyList<JobAgent> Agents,
     IReadOnlyList<PlaytestRoundView> Playtest,
     string? Verdict,
-    FollowUp? FollowUp);
+    FollowUp? FollowUp,
+    JobRequestView? Request);
 
 /// <summary><c>GET /api/job?id=&lt;id&gt;</c>: one job, its Markdown records and its playtest panels. The id is
 /// matched exactly (ordinal) against the listed job folders and never joined into a path; record names come only
@@ -80,8 +82,14 @@ internal static class JobEndpoint
             return null;
         }
 
-        return new JobResponse(job, Records(folder, job.Round ?? 0), job.Agents ?? [],
-            PlaytestView.Build(factoryRoot, folder, job), Verdict(folder), FollowUpOf(factoryRoot, folder, job.Project));
+        JobRequestView? request = JobAction.Read(folder);
+        GameJob shown = job with
+        {
+            Request = string.Equals(job.Stage, JobAction.NeedsHuman, StringComparison.Ordinal) ? request?.Action : null,
+        };
+        return new JobResponse(shown, Records(folder, job.Round ?? 0), job.Agents ?? [],
+            PlaytestView.Build(factoryRoot, folder, job), Verdict(folder), FollowUpOf(factoryRoot, folder, job.Project),
+            request);
     }
 
     /// <summary>The verdict of the first line of <c>verdict.md</c> (<c>VERDICT: KEEP|KILL|PIVOT</c>).</summary>

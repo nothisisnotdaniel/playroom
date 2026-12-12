@@ -13,16 +13,18 @@ that you open in a browser, or add to your iPhone's home screen. The app shows:
 - **Assets:** each game's asset ledger (`ASSETS.md`). Unlisted files and licences that aren't allowed are marked.
 - Plus RoomKit's capture, history, health and push notifications.
 
-PlayRoom reads the factory and never changes its jobs. To approve a job or send it back, use `/game approve <id>`
-and `/game rework <id> <note>` in Claude Code.
+PlayRoom reads the factory and only writes a job's request file. On the page of a job that needs you, "Your decision"
+lets you approve it or send it back with a one-line note (from the phone too): PlayRoom writes the request to the job's
+`human.json` and runs nothing; the next `/game` session for that game acts on it. Cancel request deletes the file
+again. `/game approve <id>` and `/game rework <id> <note>` in Claude Code still work as before.
 
 ## Needs
 
 - .NET 10 SDK.
-- The RoomKit 0.1.0 package in the local feed at `~/Library/Application Support/RoomKit/feed` (see `nuget.config`):
+- The RoomKit 0.4.0 package in the local feed at `~/Library/Application Support/RoomKit/feed` (see `nuget.config`):
 
   ```bash
-  gh release download v0.1.0 --repo nothisisnotdaniel/roomkit --pattern RoomKit.0.1.0.nupkg --dir ~/Library/Application\ Support/RoomKit/feed
+  gh release download v0.4.0 --repo nothisisnotdaniel/roomkit --pattern RoomKit.0.4.0.nupkg --dir ~/Library/Application\ Support/RoomKit/feed
   ```
 
 ## Run it
@@ -83,6 +85,13 @@ server while a factory job is running.
 `-develop` prerelease; a pull request from `develop` into `main` titled `release vX.Y.Z` makes release vX.Y.Z once it
 is merged. Builds are not signed yet: committing `signing-cert.sha1` and setting the `SIGNING_CERT_P12` and
 `SIGNING_CERT_PASSWORD` secrets turns signing on (as in ControlRoom).
+
+### Pull requests
+
+`.github/workflows/pull-request.yml` runs the tests on every pull request into `develop` or `main`, on macOS (Apple
+silicon) exactly as `release.yml` runs them on a push to `develop`, and reports one check named `PR tests`. Require
+that check in the branch protection of `develop` and `main` to merge only on green. It only tests (no publish, signing
+or release) and uses no secrets; a pull request can edit the workflow itself, so review changes under `.github/` by hand.
 
 PlayRoom and ControlRoom can run side by side: they use different ports (8110 and 8100), folders and labels.
 

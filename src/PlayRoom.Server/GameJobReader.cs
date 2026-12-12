@@ -30,7 +30,8 @@ internal sealed record FeelCheck(int? Item, string? Run);
 /// that is missing or of the wrong type is <c>null</c> (or an empty list or map); fields it doesn't know are
 /// dropped. <c>Tokens</c> is the saturating sum over every agent in <c>tokens</c>. <c>Updated</c>, <c>Started</c>
 /// and <c>Ended</c> are kept only when they are exactly <c>YYYY-MM-DDTHH:MM:SSZ</c>; <c>Updated</c> and
-/// <c>Agents</c> are never sent in a job's JSON.</summary>
+/// <c>Agents</c> are never sent in a job's JSON. <c>Request</c> is not from <c>state.json</c>: the board and job
+/// endpoints set it to the action of a <c>needs-human</c> job's <c>human.json</c> (<see cref="JobAction.WithRequest"/>).</summary>
 internal sealed record GameJob(
     string Id,
     string? Project,
@@ -54,7 +55,8 @@ internal sealed record GameJob(
     [property: JsonIgnore] DateTimeOffset? Updated = null,
     string? Started = null,
     string? Ended = null,
-    [property: JsonIgnore] IReadOnlyList<JobAgent>? Agents = null);
+    [property: JsonIgnore] IReadOnlyList<JobAgent>? Agents = null,
+    string? Request = null);
 
 /// <summary>Reads the jobs folder <c>&lt;root&gt;/factory/jobs</c>. The folder is refused when <c>factory</c> or
 /// <c>jobs</c> is a symlink; only job folders that are not symlinks and whose name matches

@@ -12,7 +12,8 @@ internal sealed record BoardTask(
 internal sealed record BoardResponse(IReadOnlyList<GameJob> Jobs, IReadOnlyList<BoardTask> Tasks);
 
 /// <summary><c>GET /api/board</c>: every job (from <see cref="GameJobReader"/>) and the <c>[h]</c> lines of every
-/// game's backlog and of the factory's own <c>factory/backlog.md</c>. Read-only, no parameters.</summary>
+/// game's backlog and of the factory's own <c>factory/backlog.md</c>; a <c>needs-human</c> job carries its
+/// <c>request</c>. Read-only, no parameters.</summary>
 internal static partial class BoardEndpoint
 {
     public const string Route = "/api/board";
@@ -30,7 +31,24 @@ internal static partial class BoardEndpoint
 
     public static BoardResponse Build(string factoryRoot)
     {
-        return new BoardResponse(GameJobReader.ReadAll(factoryRoot), Tasks(factoryRoot));
+        return new BoardResponse(Jobs(factoryRoot), Tasks(factoryRoot));
+    }
+
+    /// <summary>Every readable job in folder order, each <c>needs-human</c> one with its request's action
+    /// (<see cref="JobAction.WithRequest"/>).</summary>
+    public static IReadOnlyList<GameJob> Jobs(string factoryRoot)
+    {
+        List<GameJob> jobs = [];
+        foreach (JobFolder folder in GameJobReader.ListFolders(factoryRoot))
+        {
+            GameJob? job = GameJobReader.Read(folder);
+            if (job is not null)
+            {
+                jobs.Add(JobAction.WithRequest(job, folder));
+            }
+        }
+
+        return jobs;
     }
 
     /// <summary>The <c>[h]</c> lines of every project in project order, then the factory's, each in file order; an
