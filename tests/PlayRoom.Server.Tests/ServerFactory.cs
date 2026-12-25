@@ -11,7 +11,8 @@ namespace PlayRoom.Server.Tests;
 /// file in its own temp folder (never the real one), deleted on dispose. Clients send
 /// <c>Host: 127.0.0.1:8110</c>. The running version is <c>dev</c>, which never checks for updates. Plans are read from
 /// <c>&lt;root&gt;/plans</c> (an empty <c>FACTORY_PLANS_DIR</c>, never the environment's). When a clock is given, it
-/// replaces RoomKit's <see cref="TimeProvider"/>.</summary>
+/// replaces RoomKit's <see cref="TimeProvider"/>. job.py never runs: a <see cref="FakeJobRunner"/> always takes the
+/// place of RoomKit's runner.</summary>
 internal sealed class ServerFactory : WebApplicationFactory<Program>
 {
     /// <summary>RoomKit's setting for the token file and the file's name (RoomKit's <c>AccessToken</c> is
@@ -26,10 +27,13 @@ internal sealed class ServerFactory : WebApplicationFactory<Program>
 
     private readonly TimeProvider? time;
 
-    public ServerFactory(string factoryRoot, TimeProvider? time = null)
+    private readonly FakeJobRunner runner;
+
+    public ServerFactory(string factoryRoot, TimeProvider? time = null, FakeJobRunner? runner = null)
     {
         this.factoryRoot = factoryRoot;
         this.time = time;
+        this.runner = runner ?? new FakeJobRunner();
         // The in-memory host's default Host is "localhost" with no port, which the Host check refuses.
         ClientOptions.BaseAddress = new Uri("http://127.0.0.1:8110/");
         tokenFolder = Path.Combine(Path.GetTempPath(), "playroom-token-" + Guid.NewGuid().ToString("N"));
@@ -61,14 +65,16 @@ internal sealed class ServerFactory : WebApplicationFactory<Program>
         builder.UseSetting(TokenFileKey, TokenFile);
         builder.UseSetting(FactoryBacklog.ConfigKey, factoryRoot.TrimEnd('/', '\\') + "-factory-develop");
         builder.UseSetting(WeekPlanReader.PlansConfigKey, string.Empty);
-        if (time is not null)
+        builder.ConfigureTestServices(services =>
         {
-            builder.ConfigureTestServices(services =>
+            services.RemoveAll<IJobPyRunner>();
+            services.AddSingleton<IJobPyRunner>(runner);
+            if (time is not null)
             {
                 services.RemoveAll<TimeProvider>();
                 services.AddSingleton(time);
-            });
-        }
+            }
+        });
     }
 
     protected override void Dispose(bool disposing)

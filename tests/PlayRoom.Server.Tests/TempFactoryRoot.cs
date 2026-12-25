@@ -31,6 +31,14 @@ internal sealed class TempFactoryRoot : IDisposable
         return folder;
     }
 
+    /// <summary>Writes <c>factory/projects.json</c> with a <c>"backlog": "github"</c> row for each of these
+    /// projects.</summary>
+    public void AddProjectRows(params string[] githubProjects)
+    {
+        Dictionary<string, object> rows = githubProjects.ToDictionary(name => name, object (_) => new { backlog = "github" });
+        AddFile(Path, "factory/projects.json", System.Text.Json.JsonSerializer.Serialize(rows));
+    }
+
     /// <summary>Writes a file of a project (a path relative to it, folders created) and returns its path.</summary>
     public static string AddFile(string projectFolder, string relativePath, string text)
     {

@@ -236,6 +236,99 @@ public sealed class WebAppTests
         Assert.DoesNotContain("innerHTML", board, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task App_ShowsOneFixedTextPerGithubReason()
+    {
+        string app = await GetText("/app.js");
+
+        Assert.Contains("githubLoading: \"Loading the backlog…\"", app, StringComparison.Ordinal);
+        Assert.Contains(
+            "githubFailed: \"Couldn't read this backlog from GitHub. It will try again shortly.\"",
+            app,
+            StringComparison.Ordinal);
+        Assert.Contains("noGithubStory: \"This item has no story on GitHub.\"", app, StringComparison.Ordinal);
+        Assert.Contains("storyFailed: \"Can't load this story.\"", app, StringComparison.Ordinal);
+        Assert.Contains("if (reason === \"loading\") {\n    return Texts.githubLoading;", app, StringComparison.Ordinal);
+        Assert.Contains("if (reason === \"github_failed\") {\n    return Texts.githubFailed;", app, StringComparison.Ordinal);
+        // Backlogs: the text alone, before the edit button, plan, groups, "No backlog lines." and Add form.
+        string section = Function(app, "renderProject");
+        int text = section.IndexOf(
+            "section.appendChild(element(\"p\", reasonClass(project.reason), reason));\n      return section;",
+            StringComparison.Ordinal);
+        Assert.True(text > 0, "the reason text ends the section");
+        foreach (string later in new[] { "editToggle(", "renderPlan(", "renderGroup(", "Texts.noLines", "addForm(" })
+        {
+            Assert.True(section.IndexOf(later, StringComparison.Ordinal) > text, later + " comes after the reason text");
+        }
+
+        // The project stays in the picker, and the older reasons keep their texts.
+        Assert.Contains("|| reasonText(project) !== null)", Function(app, "readableNames"), StringComparison.Ordinal);
+        string reasons = Function(app, "reasonText");
+        Assert.Contains("project.reason === \"no_worktree\"", reasons, StringComparison.Ordinal);
+        Assert.Contains("project.reason === \"not_develop\"", reasons, StringComparison.Ordinal);
+        Assert.Contains("element(\"p\", \"error\", Texts.unreadable)", section, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Story_MapsEveryFailureToAFixedText()
+    {
+        string app = await GetText("/app.js");
+        string view = Function(app, "storyProblemView");
+
+        Assert.Contains("problem.status === 503 ? githubReasonText(problem.reason) : null", view, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (problem.status === 404 && problem.reason === \"github_backlog\") {", view, StringComparison.Ordinal);
+        Assert.Contains("text: Texts.noGithubStory, waits: false", view, StringComparison.Ordinal);
+        Assert.Contains("text: Texts.storyFailed, waits: false", view, StringComparison.Ordinal);
+        // The server's own texts of a failed read are never used.
+        Assert.DoesNotContain("project.error", app, StringComparison.Ordinal);
+        Assert.DoesNotContain(".message", app, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Story_WaitingForGithubIsFetchedAgainOnLiveChecks()
+    {
+        string app = await GetText("/app.js");
+        string retry = Function(app, "retryWaitingStory");
+
+        Assert.Contains(
+            "if (old === null) {\n    return retryWaitingStory(target);",
+            Function(app, "refreshStory"),
+            StringComparison.Ordinal);
+        Assert.Contains("if (!storyWaits) {\n    return true;", retry, StringComparison.Ordinal);
+        // Only the story or a 404 ends the waiting; false makes live.js ask again on the next check.
+        Assert.Contains(
+            "storyWaits = !(problem instanceof StoryProblem && problem.status === 404);\n    return !storyWaits;",
+            retry,
+            StringComparison.Ordinal);
+        // Both outcomes are dropped once the user has left the story.
+        Assert.Equal(3, retry.Split("request !== storyRequest").Length);
+        // The whole page as on a direct load, and no timer of its own.
+        Assert.Contains("showLoadedStory(", retry, StringComparison.Ordinal);
+        Assert.Contains("showLoadedStory(target, data, true);", Function(app, "loadStory"), StringComparison.Ordinal);
+        Assert.DoesNotContain("setTimeout", app, StringComparison.Ordinal);
+        Assert.DoesNotContain("setInterval", app, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Edit_OffersDropForAnApprovedItem()
+    {
+        string edit = await GetText("/edit.js");
+
+        Assert.Contains("if (mark === \"?\" || mark === \" \") {", edit, StringComparison.Ordinal);
+        Assert.Contains("send({ action: \"drop\" });", edit, StringComparison.Ordinal);
+    }
+
+    /// <summary>The text of a top-level function of a script, up to its closing brace.</summary>
+    private static string Function(string script, string name)
+    {
+        int start = script.IndexOf("function " + name + "(", StringComparison.Ordinal);
+        Assert.True(start >= 0, name + " exists");
+        int end = script.IndexOf("\n}\n", start, StringComparison.Ordinal);
+        Assert.True(end > start, name + " ends");
+        return script[start..end];
+    }
+
     private static async Task<string> GetText(string path)
     {
         using TempFactoryRoot root = new();

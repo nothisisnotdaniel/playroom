@@ -5,7 +5,7 @@ Every agent reads this file before working on PlayRoom. Keep it short and accura
 - **What it is:** the control room for GameFactory. A small ASP.NET Core server on the user's Mac reads a
   GameFactory root (the folder that holds `factory/` and the game folders) and serves one web app (browser and
   home-screen PWA): jobs with their playtest results and screenshots, the backlogs with feel checks, one card per
-  game, and each game's asset ledger. It is built on **RoomKit 0.4.0** (from `nothisisnotdaniel/roomkit`, restored from the local folder feed `~/Library/Application Support/RoomKit/feed`) the same way ControlRoom is: RoomKit gives the
+  game, and each game's asset ledger. It is built on **RoomKit 0.7.1** (from `nothisisnotdaniel/roomkit`, restored from the local folder feed `~/Library/Application Support/RoomKit/feed`) the same way ControlRoom is: RoomKit gives the
   host, token gate, `Host` check, CSP, push, update check, backlogs, stories, search, capture, history and doctor;
   PlayRoom adds GameFactory's job format (`GameJobFormat`, `IJobFormat`), its own read-only endpoints and the one
   write endpoint `POST /api/job/act`.
@@ -25,7 +25,8 @@ Every agent reads this file before working on PlayRoom. Keep it short and accura
   format, `JobAction`): `POST /api/job/act` (`JobActEndpoint`, one server-wide `JobActLock`) writes it for a
   `needs-human` job (approve or rework with a note) or deletes it (cancel), through `SafeFileWriter` only, never
   through a symlink; the next `/game` session acts on it (`/game approve` and `/game rework` still work). The other
-  writes are RoomKit's own backlog edits and capture drafts. Git runs only through RoomKit or with fixed argument lists
+  writes are RoomKit's own backlog edits and capture drafts; an edit of a backlog kept on GitHub goes through the
+  factory's `job.py` and never into its local files (`docs/backlog.md`). Git runs only through RoomKit or with fixed argument lists
   (`ArgumentList`), never through a shell, and never with input from a request except validated names.
 - **Endpoints (all behind the token; all `GET` except `POST /api/job/act`, mapped with `RoomRoutes.MapPost`):**
   `/api/status`, `/api/releases`, `/api/board` (a `needs-human` job carries `request`), `/api/changes` (the jobs
@@ -46,7 +47,8 @@ Every agent reads this file before working on PlayRoom. Keep it short and accura
   `dotnet run --project src/PlayRoom.Server -- --FactoryRoot <root>` to run it (http://127.0.0.1:8110/).
   `dotnet run --project src/PlayRoom.Server -- token` prints the access token.
 - **Tests** build fake factory roots in temp folders (`TempFactoryRoot`, `GameSamples`), with fake job folders,
-  records and PNG shots, and never read a real factory root or the user's token.
+  records and PNG shots, and never read a real factory root or the user's token. `job.py` is always a fake
+  (`FakeJobRunner`).
 - **Git:** work lands on `develop`; `main` holds releases only. The remote is `nothisisnotdaniel/playroom`.
 - **Releases:** `.github/workflows/release.yml` (macOS osx-arm64 only). A push to `develop` makes a prerelease
   `vX.Y.(Z+1)-develop.<run>`; a merged pull request from `develop` into `main` titled `release vX.Y.Z` makes a release.
@@ -57,6 +59,10 @@ Every agent reads this file before working on PlayRoom. Keep it short and accura
   `.github/workflows/pull-request.yml` runs the same tests (the `macos` job's `Set up .NET`, `Fetch RoomKit` and
   `Test` steps, copied unchanged) on every pull request into `develop` or `main` as one check, `PR tests`, to require
   in branch protection. Change those steps in both workflows together; `PullRequestWorkflowTests` compares them.
+
+## Docs
+Read only the ones your job touches; new feature detail goes there, not into this file.
+- [docs/backlog.md](docs/backlog.md): file and GitHub backlogs, reading, writes, reasons and texts, live updates, test fakes.
 
 ## Lessons
 - When adding a chip, tab or button to a row, give it a gap and check it wraps cleanly at 375 px wide.
