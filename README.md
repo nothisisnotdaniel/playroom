@@ -24,7 +24,12 @@ again. `/game approve <id>` and `/game rework <id> <note>` in Claude Code still 
 - The RoomKit 0.7.1 package in the local feed at `~/Library/Application Support/RoomKit/feed` (see `nuget.config`):
 
   ```bash
-  gh release download v0.7.1 --repo nothisisnotdaniel/roomkit --pattern RoomKit.0.7.1.nupkg --dir ~/Library/Application\ Support/RoomKit/feed
+  tmp=$(mktemp -d) && cd "$tmp"
+  gh release download v0.7.1 --repo nothisisnotdaniel/roomkit --pattern 'RoomKit.0.7.1.nupkg' --pattern SHA256SUMS
+  shasum -a 256 -c SHA256SUMS --ignore-missing
+  gh attestation verify RoomKit.0.7.1.nupkg --repo nothisisnotdaniel/roomkit
+  # only when both pass:
+  cp RoomKit.0.7.1.nupkg ~/Library/Application\ Support/RoomKit/feed/
   ```
 
 ## Run it

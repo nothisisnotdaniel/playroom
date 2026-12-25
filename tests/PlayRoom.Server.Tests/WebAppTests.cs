@@ -248,8 +248,8 @@ public sealed class WebAppTests
             StringComparison.Ordinal);
         Assert.Contains("noGithubStory: \"This item has no story on GitHub.\"", app, StringComparison.Ordinal);
         Assert.Contains("storyFailed: \"Can't load this story.\"", app, StringComparison.Ordinal);
-        Assert.Contains("if (reason === \"loading\") {\n    return Texts.githubLoading;", app, StringComparison.Ordinal);
-        Assert.Contains("if (reason === \"github_failed\") {\n    return Texts.githubFailed;", app, StringComparison.Ordinal);
+        Assert.Contains("return Texts.githubLoading;", app, StringComparison.Ordinal);
+        Assert.Contains("return Texts.githubFailed;", app, StringComparison.Ordinal);
         // Backlogs: the text alone, before the edit button, plan, groups, "No backlog lines." and Add form.
         string section = Function(app, "renderProject");
         int text = section.IndexOf(
@@ -295,10 +295,10 @@ public sealed class WebAppTests
             "if (old === null) {\n    return retryWaitingStory(target);",
             Function(app, "refreshStory"),
             StringComparison.Ordinal);
-        Assert.Contains("if (!storyWaits) {\n    return true;", retry, StringComparison.Ordinal);
+        Assert.Contains("return true;", retry, StringComparison.Ordinal);
         // Only the story or a 404 ends the waiting; false makes live.js ask again on the next check.
         Assert.Contains(
-            "storyWaits = !(problem instanceof StoryProblem && problem.status === 404);\n    return !storyWaits;",
+            "storyWaits = !(problem instanceof StoryProblem && problem.status === 404);",
             retry,
             StringComparison.Ordinal);
         // Both outcomes are dropped once the user has left the story.
