@@ -6,6 +6,9 @@ const Texts = {
   unreadable: "Can't read backlog.md. Reload to try again.",
   noWorktree: "The factory's develop worktree is missing. The next factory job (/game --project factory) creates it.",
   notDevelop: "The factory's develop folder is not its develop worktree. Move it away or set FACTORY_DEVELOP_DIR, then reload.",
+  githubLoading: "Loading the backlog…",
+  githubFailed: "Couldn't read this backlog from GitHub. It will try again shortly.",
+  noGithubStory: "This item has no story on GitHub.",
   noTitle: "(no title)",
   noLines: "No backlog lines.",
   noProjects: "No projects found.",
@@ -64,16 +67,38 @@ const BacklogProjectKey = "playroom-backlog-project";
 // (true is open): only project names and group keys, never the token or backlog text.
 const BacklogGroupsKey = "playroom-backlog-groups";
 
-// Readable project names of the last backlogs answer, in response order (plus the factory when it has a reason, so
-// its fixed text can be chosen and read).
+// Readable project names of the last backlogs answer, in response order (plus every project with a reason, so its
+// fixed text can be chosen and read).
 let readableProjects = [];
 
 // The factory's own backlog (#147, FactoryName in room.js): its section has no status or release line.
 
-// The fixed text for the factory entry's reason, or null for any other value; never server text.
+// The fixed text for a GitHub backlog the server has not read ("loading", "github_failed"), or null for any other
+// value; the same on the Backlogs and story pages.
+function githubReasonText(reason) {
+  if (reason === "loading") {
+    return Texts.githubLoading;
+  }
+  if (reason === "github_failed") {
+    return Texts.githubFailed;
+  }
+  return null;
+}
+
+// Loading is a status, everything else that stands in for a backlog or story is an error.
+function reasonClass(reason) {
+  return reason === "loading" ? "status" : "error";
+}
+
+// The fixed text for an unreadable entry's reason (the develop worktree ones only for the factory), or null for any
+// other value; never server text.
 function reasonText(project) {
-  if (!project || asText(project.name) !== FactoryName) {
+  if (!project || project.readable === true) {
     return null;
+  }
+  const github = githubReasonText(project.reason);
+  if (github !== null || asText(project.name) !== FactoryName) {
+    return github;
   }
   if (project.reason === "no_worktree") {
     return Texts.noWorktree;
@@ -594,7 +619,7 @@ function renderProject(project) {
   if (!project || project.readable !== true) {
     const reason = reasonText(project);
     if (reason !== null) {
-      section.appendChild(element("p", "error", reason));
+      section.appendChild(element("p", reasonClass(project.reason), reason));
       return section;
     }
     section.appendChild(element("p", "error", Texts.unreadable));
@@ -773,7 +798,21 @@ async function fetchBacklogs() {
   return response.json();
 }
 
+// Changes are found against live.js' first check. An answer asked for before that check may already be older than it,
+// so a backlog that was still unread is marked to be fetched once more after it.
+function recheckUnread(asked, projects) {
+  if (!asked) {
+    return;
+  }
+  for (const project of projects) {
+    if (project && project.readable !== true && githubReasonText(project.reason) !== null) {
+      staleBacklogs.add(asText(project.name));
+    }
+  }
+}
+
 async function load() {
+  const beforeFirstCheck = liveLast === null;
   let data;
   try {
     data = await fetchBacklogs();
@@ -787,6 +826,7 @@ async function load() {
     return;
   }
   showProjects(projects);
+  recheckUnread(beforeFirstCheck, projects);
 }
 
 // Live refresh (live.js): only the sections of the named projects, and those whose plan signature changed, are
@@ -987,13 +1027,51 @@ function showStoryContent(nodes, extra) {
   main.replaceChildren(bar, ...nodes, footer);
 }
 
-// The story response; throws on a network error or an error status.
+// A story answer that is no story: only its status and a known reason are kept, never the server's own text.
+class StoryProblem extends Error {
+  constructor(status, reason) {
+    super("status");
+    this.status = status;
+    this.reason = reason;
+  }
+}
+
+async function storyProblem(response) {
+  let reason = "";
+  try {
+    reason = asText((await response.json()).reason);
+  } catch {
+    // No JSON body: a problem without a reason.
+  }
+  return new StoryProblem(response.status, reason);
+}
+
+// The paragraph's class and fixed text for whatever fetchStory threw.
+function storyProblemView(problem) {
+  if (problem instanceof StoryProblem) {
+    const text = problem.status === 503 ? githubReasonText(problem.reason) : null;
+    if (text !== null) {
+      return { className: reasonClass(problem.reason), text: text, waits: true };
+    }
+    if (problem.status === 404 && problem.reason === "github_backlog") {
+      return { className: "status", text: Texts.noGithubStory, waits: false };
+    }
+  }
+  return { className: "error", text: Texts.storyFailed, waits: false };
+}
+
+// True from the start of loadStory until its answer is shown.
+let storyLoading = false;
+// True while the story page shows the loading or failed text of a GitHub backlog: live checks then fetch it again.
+let storyWaits = false;
+
+// The story response; throws on a network error and a StoryProblem on an error status.
 async function fetchStory(target) {
   const response = await authFetch(
     "/api/story?project=" + encodeURIComponent(target.project) + "&number=" + encodeURIComponent(target.number),
     { cache: "no-store" });
   if (!response.ok) {
-    throw new Error("status");
+    throw await storyProblem(response);
   }
   return response.json();
 }
@@ -1001,20 +1079,36 @@ async function fetchStory(target) {
 async function loadStory(target) {
   storyRequest += 1;
   const request = storyRequest;
+  const beforeFirstCheck = liveLast === null;
+  storyLoading = true;
+  storyWaits = false;
   showStoryContent([element("p", "status", Texts.loading)]);
   let data;
   try {
     data = await fetchStory(target);
-  } catch {
+  } catch (problem) {
     if (request === storyRequest) {
-      showStoryContent([element("p", "error", Texts.storyFailed)]);
+      storyLoading = false;
+      const view = storyProblemView(problem);
+      storyWaits = view.waits;
+      showStoryContent([element("p", view.className, view.text)]);
       document.querySelector("#story .back").focus({ preventScroll: true });
+      // As recheckUnread: the first check may already be newer than this answer.
+      if (view.waits && beforeFirstCheck) {
+        staleStories.add(target.project);
+      }
     }
     return;
   }
   if (request !== storyRequest) {
     return;
   }
+  storyLoading = false;
+  showLoadedStory(target, data, true);
+}
+
+// The whole story page: the article with its bar buttons, and the controls that depend on the backlog line.
+function showLoadedStory(target, data, focusTitle) {
   const article = renderStoryArticle(data);
   const title = article.querySelector(".story-title");
   showStoryContent([article], [
@@ -1022,9 +1116,50 @@ async function loadStory(target) {
     storyNoteButton(target, data, () => loadStory(target)),
   ]);
   // Move focus into the story so keyboard and screen-reader users don't stay on the hidden list.
-  title.focus({ preventScroll: true });
+  if (focusTitle) {
+    title.focus({ preventScroll: true });
+  }
   showStoryDecision(target, data);
   showFeelCheckActions(target, data);
+}
+
+// A live check on a story page that has no story on it. While a load is under way the next check asks again; a page
+// that waits for its GitHub backlog fetches the story again, until it gets the story or a 404. Returns false to be
+// asked again on the next check.
+async function retryWaitingStory(target) {
+  if (storyLoading) {
+    return false;
+  }
+  if (!storyWaits) {
+    return true;
+  }
+  const request = storyRequest;
+  let data;
+  try {
+    data = await fetchStory(target);
+  } catch (problem) {
+    if (request !== storyRequest) {
+      return true;
+    }
+    const view = storyProblemView(problem);
+    const line = document.querySelector("#story > p");
+    // Changed in place, so focus stays on Back.
+    if (line !== null && line.textContent !== view.text) {
+      line.className = view.className;
+      line.textContent = view.text;
+    }
+    storyWaits = !(problem instanceof StoryProblem && problem.status === 404);
+    return !storyWaits;
+  }
+  if (request !== storyRequest) {
+    return true;
+  }
+  storyWaits = false;
+  // Focus moves into the story only when it was on this page (Back is replaced) or nowhere.
+  const focused = document.activeElement;
+  showLoadedStory(
+    target, data, focused === null || focused === document.body || document.getElementById("story").contains(focused));
+  return true;
 }
 
 function renderStoryArticle(data) {
@@ -1051,7 +1186,7 @@ function openStoryProject() {
 
 // Live refresh (live.js): the open story is rendered again in place, with no Loading… text, the same scroll and
 // focus kept on the same element. Left alone while the Edit story form is open. Returns false when it should be
-// tried again (form open or request failed).
+// tried again (form open, request failed or the GitHub backlog still unread).
 async function refreshStory() {
   const target = parseStoryHash(location.hash);
   const editing = () => document.querySelector("#story .edit-story-form") !== null
@@ -1064,7 +1199,7 @@ async function refreshStory() {
   }
   const old = document.querySelector("#story .story");
   if (old === null) {
-    return true;
+    return retryWaitingStory(target);
   }
   const request = storyRequest;
   let data;
