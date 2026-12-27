@@ -42,6 +42,7 @@ Every agent reads this file before working on PlayRoom. Keep it short and accura
   to a shell file (the files `room.js` lists) needs a new `CacheVersion` in `room.js` and a new line
   `<version> <sha256>` in `tests/PlayRoom.Server.Tests/shell-cache.ledger`; the failing test prints the hash.
 - **Icons** are drawn by code: `python3 tools/make-icons.py` writes `wwwroot/icons/*.png`. Don't hand-edit them.
+- **Test command:** `dotnet test PlayRoom.slnx`
 - **Commands:** `dotnet build PlayRoom.slnx` (0 warnings: warnings are errors), `dotnet test PlayRoom.slnx`, and
   `dotnet run --project src/PlayRoom.Server -- --FactoryRoot <root>` to run it (http://127.0.0.1:8110/).
   `dotnet run --project src/PlayRoom.Server -- token` prints the access token.
