@@ -116,7 +116,7 @@ public sealed class GithubViewsApiTests
         using GithubSetup setup = Views(project);
         setup.Root.AddJob(GameSamples.PrototypeId, GameSamples.PrototypeState.Replace(
             GameSamples.Game, project, StringComparison.Ordinal));
-        // The frozen file has this item, so a number would come from it.
+        // Hopper's frozen file has this item, so a number would come from it.
         setup.Root.AddRecord(GameSamples.PrototypeId, "verdict.md", GameSamples.Verdict);
         using HttpClient client = await StartUnread(setup, reason, project);
 

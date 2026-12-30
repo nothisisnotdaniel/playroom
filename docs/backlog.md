@@ -73,7 +73,7 @@ suggested (`[?]`) and an approved (`[ ]`) item, and removes the item with its st
   and on every later check until it gets the story or a `404` (`retryWaitingStory`). It has no timer of its own.
 - The feel checks, Games, This week and the job page fetch themselves again on every live check while their last answer
   had an unread backlog (`refreshUnreadView` in `app.js`, on RoomKit's `backlogChecked` hook), with no timer of their
-  own. An unchanged answer leaves the page alone, and the job page waits while "Your decision" is in use.
+  own. An unchanged answer leaves the page alone (This week only rewrites its same reason line), and the job page waits while "Your decision" is in use.
 - Once read, Games, This week and the job page don't follow later backlog changes until they are opened again.
 - An answer asked for before the first live check may be older than that check's baseline, so an unread one is marked
   to be fetched once more (`recheckUnread`, `loadStory`).

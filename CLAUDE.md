@@ -29,7 +29,7 @@ Every agent reads this file before working on PlayRoom. Keep it short and accura
   factory's `job.py` and never into its local files (`docs/backlog.md`). Git runs only through RoomKit or with fixed argument lists
   (`ArgumentList`), never through a shell, and never with input from a request except validated names.
 - **Endpoints (all behind the token; all `GET` except `POST /api/job/act`, mapped with `RoomRoutes.MapPost`):**
-  `/api/status`, `/api/releases`, `/api/board` (a `needs-human` job carries `request`; `unread` lists GitHub backlogs not read yet), `/api/changes` (the jobs
+  `/api/status`, `/api/releases`, `/api/board` (a `needs-human` job carries `request`), `/api/changes` (the jobs
   fingerprint watches `state.json` and `human.json`), `/api/job?id=` (with `request`, the parsed `human.json`),
   `/api/job/act` (body `{"id","action","round"[,"note"]}`, JSON, at most 8 KiB), `/api/shot?id=&round=&name=` (a PNG from `round-<n>/shots/`, names checked, no symlinks),
   `/api/games`, `/api/assets?project=` and `/api/week[?week=YYYYWW]` (the weekly plan resolved in process by

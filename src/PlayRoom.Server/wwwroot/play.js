@@ -465,10 +465,12 @@ function gameCard(game) {
   return card;
 }
 
-// Replaces the content of a refetched container and puts the focus back on the same link or button, if it was inside.
+// Replaces the content of a refetched container and puts the focus back on the same link, button or summary, if it was
+// inside. A summary is matched by its tag alone, because its text holds a count.
 function replaceKeepingFocus(container, nodes) {
-  const same = (node) => (other) => other.tagName === node.tagName && other.textContent === node.textContent
-    && other.getAttribute("href") === node.getAttribute("href");
+  const same = (node) => (other) => other.tagName === node.tagName
+    && (node.tagName === "SUMMARY"
+      || (other.textContent === node.textContent && other.getAttribute("href") === node.getAttribute("href")));
   const controls = () => [...container.querySelectorAll("a, button, summary")];
   const active = controls().find((node) => node === document.activeElement);
   const place = active ? controls().filter(same(active)).indexOf(active) : -1;
