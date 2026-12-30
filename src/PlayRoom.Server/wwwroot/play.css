@@ -261,3 +261,9 @@
 .act-note:read-only {
   opacity: 0.6;
 }
+
+/* The fixed text of a GitHub backlog that is not read: under the feel checks and on a game's card. */
+.play-unread {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}

@@ -33,7 +33,8 @@ internal static class PlayRoomApp
         services.SetPushBadge(provider => new WeekBadge(
             provider.GetRequiredService<FactoryRoot>(),
             provider.GetRequiredService<IConfiguration>(),
-            provider.GetRequiredService<TimeProvider>()));
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<GithubBacklogReader>()));
     }
 
     /// <summary>Maps PlayRoom's own endpoints: project status, releases, board, changes, job, shot, games, assets

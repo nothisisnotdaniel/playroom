@@ -8,8 +8,10 @@ namespace PlayRoom.Server;
 internal sealed record JobRecord(string Name, string Label, bool Readable, IReadOnlyList<StoryBlock> Blocks);
 
 /// <summary>The follow-up item of a prototype's <c>verdict.md</c> (its <c>Title:</c> line) and, once the
-/// orchestrator added it, its backlog number and mark (<c>?</c> while it waits for approval).</summary>
-internal sealed record FollowUp(string Title, int? Number, string? Mark);
+/// orchestrator added it, its backlog number and mark (<c>?</c> while it waits for approval).
+/// <c>Reason</c> says why the project's GitHub backlog is unread (<see cref="ViewBacklog.Unread"/>); there is then no
+/// number or mark.</summary>
+internal sealed record FollowUp(string Title, int? Number, string? Mark, string? Reason);
 
 /// <summary>The <c>GET /api/job</c> response. <c>Request</c> is the job's <c>human.json</c> (<see cref="JobAction.Read"/>):
 /// <c>null</c> without one.</summary>
@@ -55,10 +57,11 @@ internal static class JobEndpoint
 
     public static void Map(WebApplication app)
     {
-        app.MapMethods(Route, [HttpMethods.Get, HttpMethods.Head], (FactoryRoot root, HttpContext context) =>
+        app.MapMethods(Route, [HttpMethods.Get, HttpMethods.Head], (
+            FactoryRoot root, GithubBacklogReader github, HttpContext context) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            JobResponse? job = Build(root.Path, context.Request.Query["id"]);
+            JobResponse? job = Build(root.Path, context.Request.Query["id"], github.Snapshot());
             if (job is null)
             {
                 return Results.Content(NotFoundBody, "application/json", statusCode: StatusCodes.Status404NotFound);
@@ -68,7 +71,7 @@ internal static class JobEndpoint
         });
     }
 
-    public static JobResponse? Build(string factoryRoot, StringValues idValue)
+    public static JobResponse? Build(string factoryRoot, StringValues idValue, GithubBacklogs github)
     {
         if (idValue.Count != 1)
         {
@@ -88,8 +91,8 @@ internal static class JobEndpoint
             Request = string.Equals(job.Stage, JobAction.NeedsHuman, StringComparison.Ordinal) ? request?.Action : null,
         };
         return new JobResponse(shown, Records(folder, job.Round ?? 0), job.Agents ?? [],
-            PlaytestView.Build(factoryRoot, folder, job), Verdict(folder), FollowUpOf(factoryRoot, folder, job.Project),
-            request);
+            PlaytestView.Build(factoryRoot, folder, job), Verdict(folder),
+            FollowUpOf(factoryRoot, folder, job.Project, github), request);
     }
 
     /// <summary>The verdict of the first line of <c>verdict.md</c> (<c>VERDICT: KEEP|KILL|PIVOT</c>).</summary>
@@ -109,8 +112,10 @@ internal static class JobEndpoint
     }
 
     /// <summary>The follow-up item named by <c>verdict.md</c>'s <c>## Follow-up item</c> <c>Title:</c> line, with the
-    /// open, approval or user line of the job's project that has exactly that title; <c>null</c> without one.</summary>
-    public static FollowUp? FollowUpOf(string factoryRoot, JobFolder folder, string? project)
+    /// open, approval or user line of the job's project that has exactly that title; <c>null</c> without one.
+    /// While the project's GitHub backlog is unread it has the reason instead.</summary>
+    public static FollowUp? FollowUpOf(
+        string factoryRoot, JobFolder folder, string? project, GithubBacklogs github)
     {
         ArgumentNullException.ThrowIfNull(folder);
         string? text = SafeFileReader.ReadText(Path.Combine(folder.Path, "verdict.md"), MaxRecordBytes);
@@ -124,12 +129,23 @@ internal static class JobEndpoint
             return null;
         }
 
-        ProjectFolder? game = ProjectFinder.Find(factoryRoot)
-            .FirstOrDefault(p => string.Equals(p.Name, project, StringComparison.Ordinal));
-        Backlog? backlog = game is null ? null : BacklogReader.Read(game);
+        Backlog? backlog;
+        string? reason = null;
+        if (project is not null && github.IsGithub(project))
+        {
+            reason = ViewBacklog.Unread(github, project);
+            backlog = ViewBacklog.FromGithub(github, project);
+        }
+        else
+        {
+            ProjectFolder? game = ProjectFinder.Find(factoryRoot)
+                .FirstOrDefault(p => string.Equals(p.Name, project, StringComparison.Ordinal));
+            backlog = game is null ? null : BacklogReader.Read(game);
+        }
+
         BacklogEntry? entry = backlog is null ? null : backlog.Open.Concat(backlog.Approval).Concat(backlog.User)
             .FirstOrDefault(e => e.Number is not null && string.Equals(e.Title, title, StringComparison.Ordinal));
-        return new FollowUp(title, entry?.Number, entry?.Mark);
+        return new FollowUp(title, entry?.Number, entry?.Mark, reason);
     }
 
     /// <summary>The records that exist, in the fixed order: leading files, then each round's playtest report and

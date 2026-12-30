@@ -2,8 +2,10 @@ namespace PlayRoom.Server;
 
 /// <summary>The app badge on every push RoomKit sends: the number of tasks in the current week's plan that are the
 /// owner's (<c>owner == "you"</c>) and not done. Always the week whose dates hold today, never a week a client asked
-/// for. <c>0</c> when no plan holds today; <c>null</c> (no badge) when the week can't be read.</summary>
-internal sealed class WeekBadge(FactoryRoot root, IConfiguration config, TimeProvider time) : IPushBadgeSource
+/// for. <c>0</c> when no plan holds today; <c>null</c> (no badge) when the week can't be read,
+/// also while a GitHub backlog it needs is unread.</summary>
+internal sealed class WeekBadge(FactoryRoot root, IConfiguration config, TimeProvider time, GithubBacklogReader github)
+    : IPushBadgeSource
 {
     public const string Owner = "you";
 
@@ -14,7 +16,7 @@ internal sealed class WeekBadge(FactoryRoot root, IConfiguration config, TimePro
         try
         {
             WeekAnswer answer = await WeekEndpoint.Reader(root, config)
-                .Answer(null, WeekEndpoint.Today(time))
+                .Answer(null, WeekEndpoint.Today(time), github.Snapshot(), cancellationToken)
                 .WaitAsync(cancellationToken)
                 .ConfigureAwait(false);
             if (answer.Response is null)

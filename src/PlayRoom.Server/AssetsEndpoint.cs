@@ -33,10 +33,11 @@ internal static class AssetsEndpoint
 
     public static void Map(WebApplication app)
     {
-        app.MapMethods(Route, [HttpMethods.Get, HttpMethods.Head], async (FactoryRoot root, HttpContext context) =>
+        app.MapMethods(Route, [HttpMethods.Get, HttpMethods.Head], async (
+            FactoryRoot root, GithubBacklogReader github, HttpContext context) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            AssetsResponse? assets = await Build(root.Path, context.Request.Query["project"]);
+            AssetsResponse? assets = await Build(root.Path, context.Request.Query["project"], github.Snapshot());
             if (assets is null)
             {
                 return Results.Content(JobEndpoint.NotFoundBody, "application/json", statusCode: StatusCodes.Status404NotFound);
@@ -46,14 +47,15 @@ internal static class AssetsEndpoint
         });
     }
 
-    public static async Task<AssetsResponse?> Build(string factoryRoot, StringValues projectValue)
+    public static async Task<AssetsResponse?> Build(
+        string factoryRoot, StringValues projectValue, GithubBacklogs github)
     {
         if (projectValue.Count != 1)
         {
             return null;
         }
 
-        ProjectFolder? game = GamesEndpoint.Games(factoryRoot)
+        ProjectFolder? game = GamesEndpoint.Games(factoryRoot, github)
             .FirstOrDefault(g => string.Equals(g.Name, projectValue[0], StringComparison.Ordinal));
         if (game is null)
         {

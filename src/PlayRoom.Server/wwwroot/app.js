@@ -71,6 +71,9 @@ const BacklogGroupsKey = "playroom-backlog-groups";
 // fixed text can be chosen and read).
 let readableProjects = [];
 
+// The project last passed to the search (setRoomKitSearchProject); "" is every project, its start value.
+let searchedProject = "";
+
 // The factory's own backlog (#147, FactoryName in room.js): its section has no status or release line.
 
 // The fixed text for a GitHub backlog the server has not read ("loading", "github_failed"), or null for any other
@@ -737,6 +740,16 @@ function renderBacklogPicker() {
   return picker;
 }
 
+// The search covers the project in the picker (every project while there is none), told only when that changes: a
+// call runs an entered search again.
+function updateSearchProject() {
+  const chosen = chosenBacklogProject() ?? "";
+  if (chosen !== searchedProject) {
+    searchedProject = chosen;
+    setRoomKitSearchProject(chosen);
+  }
+}
+
 // Sets the select and the hidden state of the existing sections from the choice, without a new fetch.
 function applyBacklogChoice() {
   const chosen = chosenBacklogProject();
@@ -747,6 +760,7 @@ function applyBacklogChoice() {
   for (const section of document.querySelectorAll("#backlogs > section.project")) {
     section.hidden = backlogSectionHidden(section.dataset.project);
   }
+  updateSearchProject();
 }
 
 // A story link into another readable project makes it the choice (route()); unknown names change nothing.
@@ -785,6 +799,7 @@ function updateBacklogPicker(main) {
 // The picker (when a project is readable) and every section; renderProject hides all but the chosen one.
 function showProjects(projects) {
   readableProjects = gamesFirst(readableNames(projects));
+  updateSearchProject();
   const sections = projects.map(renderProject);
   show(sections, readableProjects.length > 0 ? renderBacklogPicker() : null);
 }
@@ -844,6 +859,7 @@ async function refreshBacklogs(names) {
   const main = document.getElementById("backlogs");
   const projects = asList(data && data.projects);
   readableProjects = gamesFirst(readableNames(projects));
+  updateSearchProject();
   const sections = new Map();
   for (const section of main.querySelectorAll(":scope > section.project")) {
     sections.set(section.dataset.project, section);
@@ -1433,6 +1449,22 @@ async function loadWeekBadge() {
     // No badge change when the week can't be read.
   }
 }
+
+// After each live check, on every view: fetches the shown view again while its last answer had a GitHub backlog the
+// server had not read. The job page still waits while its decision section is in use (loadJob).
+async function refreshUnreadView() {
+  if (currentView === "backlogs" && feelUnread) {
+    await showFeelChecks();
+  } else if (currentView === "games" && gamesUnread) {
+    await showGames(true);
+  } else if (currentView === "week" && weekUnread) {
+    await showWeek(parseWeekHash(location.hash), true);
+  } else if (currentView === "job" && jobUnread && openJobId !== null) {
+    await loadJob(openJobId, true);
+  }
+}
+
+roomKitHooks.on("backlogChecked", refreshUnreadView);
 
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) {
