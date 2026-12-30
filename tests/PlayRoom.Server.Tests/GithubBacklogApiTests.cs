@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using static PlayRoom.Server.Tests.GithubSetup;
 
 namespace PlayRoom.Server.Tests;
 
@@ -9,31 +10,12 @@ namespace PlayRoom.Server.Tests;
 /// files.</summary>
 public sealed class GithubBacklogApiTests
 {
-    private const string Factory = "factory";
-
-    /// <summary>A second game whose backlog is still a file.</summary>
-    private const string FileGame = "Skipper";
-
-    /// <summary>How often RoomKit reads a GitHub backlog (job.py's <c>CACHE_AGE</c>).</summary>
-    private static readonly TimeSpan ReadInterval = TimeSpan.FromSeconds(30);
-
-    /// <summary>The longest a test waits for work behind a background task.</summary>
-    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(30);
-
-    private static readonly TimeSpan PollPause = TimeSpan.FromMilliseconds(10);
-
-    private static readonly FakeItem Swing = new(2, " ", "Swing higher", "# Swing higher\n\nFrom GitHub.\n", "feature");
-
-    private static readonly FakeItem Lantern = new(7, "?", "Lantern glow", "# Lantern glow\n\nSoft light.\n");
-
-    private static readonly FakeItem Bare = new(9, " ", "No story yet");
-
     [Theory]
     [InlineData(GameSamples.Game)]
     [InlineData(Factory)]
     public async Task Github_ListsItemsAndStoriesFromJobPy(string project)
     {
-        using Setup setup = new(project);
+        using GithubSetup setup = new(project);
         using HttpClient client = setup.Start();
 
         JsonElement entry = await setup.WaitReadable(client, project);
@@ -51,7 +33,7 @@ public sealed class GithubBacklogApiTests
     [Fact]
     public async Task Github_AnItemWithoutAStoryIsA404WithItsReason()
     {
-        using Setup setup = new(GameSamples.Game);
+        using GithubSetup setup = new(GameSamples.Game);
         using HttpClient client = setup.Start();
         await setup.WaitReadable(client, GameSamples.Game);
 
@@ -66,7 +48,7 @@ public sealed class GithubBacklogApiTests
     [InlineData(Factory)]
     public async Task Github_EditsGoThroughJobPyAndLeaveTheFilesAlone(string project)
     {
-        using Setup setup = new(project);
+        using GithubSetup setup = new(project);
         Dictionary<string, string> before = setup.LocalFiles();
         using HttpClient client = setup.Start();
         JsonElement entry = await setup.WaitReadable(client, project);
@@ -94,9 +76,9 @@ public sealed class GithubBacklogApiTests
 
         Assert.Equal(
             [
-                new JobCall("backlog title --project " + project + " 2 -- Swing lower", null),
+                new JobCall("backlog title --project=" + project + " 2 -- Swing lower", null),
                 new JobCall(
-                    "backlog story --project " + project + " --expect-story=" + storyVersion + " 2",
+                    "backlog story --project=" + project + " --expect-story=" + storyVersion + " 2",
                     "# Swing lower\n\nEdited.\n"),
             ],
             setup.Runner.Writes);
@@ -111,7 +93,7 @@ public sealed class GithubBacklogApiTests
     [InlineData(Factory)]
     public async Task Loading_IsUnreadableWithItsReasonUntilTheFirstReadEnds(string project)
     {
-        using Setup setup = new(project);
+        using GithubSetup setup = new(project);
         setup.Runner.Hold();
         using HttpClient client = setup.Start();
 
@@ -130,7 +112,7 @@ public sealed class GithubBacklogApiTests
     [InlineData(Factory)]
     public async Task Failed_IsUnreadableWithItsReason(string project)
     {
-        using Setup setup = new(project);
+        using GithubSetup setup = new(project);
         setup.Runner.Fail(project, "error: gh is not logged in\n");
         using HttpClient client = setup.Start();
 
@@ -144,7 +126,7 @@ public sealed class GithubBacklogApiTests
     [Fact]
     public async Task Github_DropRemovesTheItemAndItsStory()
     {
-        using Setup setup = new(GameSamples.Game);
+        using GithubSetup setup = new(GameSamples.Game);
         using HttpClient client = setup.Start();
         JsonElement entry = await setup.WaitReadable(client, GameSamples.Game);
 
@@ -156,7 +138,7 @@ public sealed class GithubBacklogApiTests
             line = Line(entry, 2),
         });
 
-        Assert.Equal([new JobCall("backlog drop --project Hopper 2", null)], setup.Runner.Writes);
+        Assert.Equal([new JobCall("backlog drop --project=Hopper 2", null)], setup.Runner.Writes);
         await Until(
             async () => !Titles(await Entry(client, GameSamples.Game), "open").Contains("Swing higher"),
             "the dropped item to go");
@@ -186,7 +168,7 @@ public sealed class GithubBacklogApiTests
     [Fact]
     public async Task AFailedReadAfterAGoodOneShowsTheFailureAndTheNextGoodOneTheItems()
     {
-        using Setup setup = new(GameSamples.Game);
+        using GithubSetup setup = new(GameSamples.Game);
         using HttpClient client = setup.Start();
         await setup.WaitReadable(client, GameSamples.Game);
 
@@ -202,7 +184,7 @@ public sealed class GithubBacklogApiTests
     [Fact]
     public async Task JobPyReadsRunOnStartAndThenAtMostEvery30Seconds()
     {
-        using Setup setup = new(GameSamples.Game, Factory);
+        using GithubSetup setup = new(GameSamples.Game, Factory);
         using HttpClient client = setup.Start();
         await setup.WaitReadable(client, GameSamples.Game);
         await setup.WaitReadable(client, Factory);
@@ -226,7 +208,7 @@ public sealed class GithubBacklogApiTests
         // Only the GitHub backlogs are read, and nothing else runs.
         Assert.All(setup.Runner.Calls, call => Assert.Contains(
             call.Line,
-            new[] { "backlog show --project Hopper --stories", "backlog show --project factory --stories" }));
+            new[] { "backlog show --project=Hopper --stories", "backlog show --project=factory --stories" }));
     }
 
     [Theory]
@@ -234,7 +216,7 @@ public sealed class GithubBacklogApiTests
     [InlineData(Factory)]
     public async Task Changes_FollowTheReadStateTheItemsAndTheError(string project)
     {
-        using Setup setup = new(project);
+        using GithubSetup setup = new(project);
         setup.Runner.Hold();
         using HttpClient client = setup.Start();
         List<string> seen = [await BacklogPrint(client, project)];
@@ -267,7 +249,7 @@ public sealed class GithubBacklogApiTests
     [Fact]
     public async Task Changes_HaveNoFactoryEntryWithoutItsGithubRow()
     {
-        using Setup setup = new(GameSamples.Game);
+        using GithubSetup setup = new(GameSamples.Game);
         using HttpClient client = setup.Start();
 
         JsonElement projects = (await Changes(client)).GetProperty("projects");
@@ -277,7 +259,7 @@ public sealed class GithubBacklogApiTests
     }
 
     /// <summary>The file game beside the GitHub backlog lists its items and takes an edit into its own file.</summary>
-    private static async Task AssertFileBacklogWorks(Setup setup, HttpClient client)
+    private static async Task AssertFileBacklogWorks(GithubSetup setup, HttpClient client)
     {
         JsonElement entry = await Entry(client, FileGame);
         Assert.True(entry.GetProperty("readable").GetBoolean());
@@ -308,22 +290,6 @@ public sealed class GithubBacklogApiTests
         {
             Assert.Empty(Titles(entry, group));
         }
-    }
-
-    /// <summary>Adds <see cref="FileGame"/> with a story for its approved item, as a git repo on <c>develop</c>.</summary>
-    private static string AddFileGame(TempFactoryRoot root)
-    {
-        string game = root.AddProject(FileGame, "# Skipper\n", GameSamples.Backlog);
-        TempFactoryRoot.AddFile(game, "backlog/002-jump-arc.md", "# Jump arc\n\nHigher.\n");
-        TempFactoryRoot.InitGit(game, "develop");
-        return game;
-    }
-
-    private static async Task<JsonElement> Entry(HttpClient client, string project)
-    {
-        JsonElement backlogs = await client.GetFromJsonAsync<JsonElement>("/api/backlogs");
-        return backlogs.GetProperty("projects").EnumerateArray()
-            .Single(entry => entry.GetProperty("name").GetString() == project);
     }
 
     private static async Task<(HttpStatusCode Status, JsonElement Body)> Story(HttpClient client, string project, int number)
@@ -361,109 +327,5 @@ public sealed class GithubBacklogApiTests
         return entry.GetProperty("open").EnumerateArray()
             .Single(item => item.GetProperty("number").GetInt32() == number)
             .GetProperty("line").GetInt32();
-    }
-
-    private static async Task Until(Func<Task<bool>> done, string what)
-    {
-        using CancellationTokenSource limit = new(WaitLimit);
-        while (!await done())
-        {
-            Assert.False(limit.IsCancellationRequested, "Timed out waiting for " + what);
-            await Task.Delay(PollPause);
-        }
-    }
-
-    /// <summary>A root with <c>Hopper</c>, the factory's own frozen backlog (in the root and in the develop folder) and
-    /// the file game; the named projects are GitHub rows whose items are not those of the files.</summary>
-    private sealed class Setup : IDisposable
-    {
-        private readonly string develop;
-
-        private ServerFactory? server;
-
-        public Setup(params string[] githubProjects)
-        {
-            GameSamples.AddGame(Root);
-            AddFileGame(Root);
-            develop = Root.Path + "-factory-develop";
-            foreach (string root in new[] { Root.Path, develop })
-            {
-                TempFactoryRoot.AddFile(root, "factory/backlog.md", "- [ ] [#2](backlog/002-frozen.md) Frozen item\n");
-                TempFactoryRoot.AddFile(root, "factory/backlog/002-frozen.md", "# Frozen item\n");
-            }
-
-            Root.AddProjectRows(githubProjects);
-            foreach (string project in githubProjects)
-            {
-                Runner.Set(project, Swing, Lantern, Bare);
-            }
-        }
-
-        public TempFactoryRoot Root { get; } = new();
-
-        public FakeJobRunner Runner { get; } = new();
-
-        public ManualClock Clock { get; } = new();
-
-        public HttpClient Start()
-        {
-            server = new ServerFactory(Root.Path, Clock, Runner);
-            return server.CreateTokenClient();
-        }
-
-        /// <summary>Every backlog file of Hopper and the factory (root and develop folder), by path.</summary>
-        public Dictionary<string, string> LocalFiles()
-        {
-            string[] folders = [Path.Combine(Root.Path, GameSamples.Game), Path.Combine(Root.Path, Factory), develop];
-            return folders
-                .SelectMany(folder => Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
-                .ToDictionary(file => file, file => Convert.ToHexString(File.ReadAllBytes(file)), StringComparer.Ordinal);
-        }
-
-        public async Task<JsonElement> WaitReadable(HttpClient client, string project)
-        {
-            await Until(
-                async () => (await Entry(client, project)).GetProperty("readable").GetBoolean(),
-                project + " to be readable");
-            return await Entry(client, project);
-        }
-
-        public async Task<JsonElement> WaitReason(HttpClient client, string project, string reason)
-        {
-            await Until(
-                async () => (await Entry(client, project)).TryGetProperty("reason", out JsonElement value)
-                    && value.GetString() == reason,
-                project + " to be " + reason);
-            return await Entry(client, project);
-        }
-
-        /// <summary>Moves the clock on by whole intervals until a scheduled read of the project has started. RoomKit
-        /// skips a tick while the round before is just ending, so one step is not always enough.</summary>
-        public async Task NextRead(string project)
-        {
-            int before = Runner.Shows(project);
-            await Until(
-                () =>
-                {
-                    if (Runner.Shows(project) == before)
-                    {
-                        Clock.Advance(ReadInterval);
-                    }
-
-                    return Task.FromResult(Runner.Shows(project) > before);
-                },
-                "the next read of " + project);
-        }
-
-        public void Dispose()
-        {
-            Runner.Release();
-            server?.Dispose();
-            Root.Dispose();
-            if (Directory.Exists(develop))
-            {
-                Directory.Delete(develop, recursive: true);
-            }
-        }
     }
 }

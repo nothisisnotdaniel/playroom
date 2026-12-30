@@ -51,6 +51,8 @@ const WeekStatusChips = {
 };
 
 let weekRequest = 0;
+// The last answer said the plan needs a GitHub backlog the server has not read: refreshUnreadView (app.js) asks again.
+let weekUnread = false;
 
 // The week of a #week/YYYYWW hash; null for #week (the current week) or any other hash.
 function parseWeekHash(hash) {
@@ -320,28 +322,51 @@ function weekPlan(plan) {
   return [weekGoals(plan.goals), weekTasks(plan.tasks), weekReleases(plan.releases)];
 }
 
-// Loads and shows a week: null is the current week. A week without a plan shows one plain line.
-async function showWeek(week) {
+// The reason in a failed answer's body when it is one of the two fixed GitHub ones (githubReasonText), else null; the
+// body's other text is never shown.
+async function weekReason(response) {
+  try {
+    const body = await response.json();
+    return body && githubReasonText(body.reason) !== null ? body.reason : null;
+  } catch {
+    return null;
+  }
+}
+
+// Loads and shows a week: null is the current week. A week without a plan shows one plain line. A refresh
+// (refreshUnreadView in app.js) keeps what is shown when the server can't be reached.
+async function showWeek(week, refresh) {
   const main = document.getElementById("week");
   weekRequest += 1;
   const request = weekRequest;
+  if (!refresh) {
+    weekUnread = false;
+  }
   if (main.childElementCount === 0) {
     main.replaceChildren(element("p", "status", WeekTexts.loading));
   }
   let response;
   let data = null;
+  let reason = null;
   try {
     response = await authFetch(weekUrl(week), { cache: "no-store" });
     if (response.ok) {
       data = await response.json();
+    } else if (response.status === 502) {
+      reason = await weekReason(response);
     }
   } catch {
-    if (request === weekRequest && !tokenViewShown()) {
+    if (request === weekRequest && !refresh && !tokenViewShown()) {
       main.replaceChildren(element("p", "error", WeekTexts.unreachable));
     }
     return;
   }
   if (request !== weekRequest) {
+    return;
+  }
+  weekUnread = reason !== null;
+  if (reason !== null) {
+    main.replaceChildren(element("p", reasonClass(reason), githubReasonText(reason)));
     return;
   }
   if (response.status === 404 || response.status === 400) {

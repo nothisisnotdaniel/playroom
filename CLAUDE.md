@@ -5,7 +5,7 @@ Every agent reads this file before working on PlayRoom. Keep it short and accura
 - **What it is:** the control room for GameFactory. A small ASP.NET Core server on the user's Mac reads a
   GameFactory root (the folder that holds `factory/` and the game folders) and serves one web app (browser and
   home-screen PWA): jobs with their playtest results and screenshots, the backlogs with feel checks, one card per
-  game, and each game's asset ledger. It is built on **RoomKit 0.7.1** (from `nothisisnotdaniel/roomkit`, restored from the local folder feed `~/Library/Application Support/RoomKit/feed`) the same way ControlRoom is: RoomKit gives the
+  game, and each game's asset ledger. It is built on **RoomKit 0.8.1** (from `nothisisnotdaniel/roomkit`, restored from the local folder feed `~/Library/Application Support/RoomKit/feed`) the same way ControlRoom is: RoomKit gives the
   host, token gate, `Host` check, CSP, push, update check, backlogs, stories, search, capture, history and doctor;
   PlayRoom adds GameFactory's job format (`GameJobFormat`, `IJobFormat`), its own read-only endpoints and the one
   write endpoint `POST /api/job/act`.
@@ -18,7 +18,7 @@ Every agent reads this file before working on PlayRoom. Keep it short and accura
   in the app block at the top of each script in `scripts/`; change them together.
 - **Factory root:** always given with `--FactoryRoot <path>` (there is no parent-folder default: PlayRoom does not
   live inside the factory root). Jobs are `<root>/factory/jobs/<id>/state.json` with ids matching
-  `\A[0-9]{3,6}-[a-z0-9-]{1,80}\.[0-9a-f]{32}\z`; games are top-level folders with `CLAUDE.md` and `backlog.md`.
+  `\A[0-9]{3,6}-[a-z0-9-]{1,80}\.[0-9a-f]{32}\z`; games are top-level folders with `CLAUDE.md` and a `backlog.md` or a GitHub backlog row.
   The meaning of every field and record is in GameFactory's `docs/design.md`.
 - **Read-only toward the factory, except a job's request file:** PlayRoom never writes `state.json`, job records,
   playtest files or assets. The one write into a job folder is `factory/jobs/<id>/human.json` (ControlRoom's request
@@ -63,7 +63,7 @@ Every agent reads this file before working on PlayRoom. Keep it short and accura
 
 ## Docs
 Read only the ones your job touches; new feature detail goes there, not into this file.
-- [docs/backlog.md](docs/backlog.md): file and GitHub backlogs, reading, writes, reasons and texts, live updates, test fakes.
+- [docs/backlog.md](docs/backlog.md): file and GitHub backlogs, reading, writes, which views read GitHub, reasons and texts, live updates, search project, test fakes.
 
 ## Lessons
 - When adding a chip, tab or button to a row, give it a gap and check it wraps cleanly at 375 px wide.

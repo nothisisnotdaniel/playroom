@@ -112,6 +112,10 @@ let openJobRecord = null;
 let jobRequest = 0;
 // Set when a live refresh of the job page was held back because the decision section (act.js) was in use.
 let jobRefreshHeld = false;
+// The answer the open job page shows (JSON): a live refresh with the same answer leaves the page alone.
+let openJobShown = null;
+// The last answer's follow-up is in a GitHub backlog the server has not read: refreshUnreadView (app.js) asks again.
+let jobUnread = false;
 
 function readSavedProject() {
   try {
@@ -899,6 +903,8 @@ function leaveJob() {
   openJobId = null;
   openJobEntry = null;
   openJobRecord = null;
+  openJobShown = null;
+  jobUnread = false;
   leavePlaytest();
   document.getElementById("job").replaceChildren();
 }
@@ -1109,6 +1115,8 @@ async function loadJob(id, refresh, force) {
     openJobId = id;
     openJobEntry = null;
     openJobRecord = null;
+    openJobShown = null;
+    jobUnread = false;
     showJobContent([element("p", "status", BoardTexts.loading)]);
   }
   if (id === "") {
@@ -1132,11 +1140,18 @@ async function loadJob(id, refresh, force) {
   if (request !== jobRequest) {
     return;
   }
+  jobUnread = Boolean(data && data.followUp) && githubReasonText(data.followUp.reason) !== null;
+  const content = JSON.stringify(data);
+  if (refresh && !force && content === openJobShown) {
+    jobRefreshHeld = false;
+    return;
+  }
   if (refresh && !force && jobDecisionBusy()) {
     jobRefreshHeld = true;
     return;
   }
   jobRefreshHeld = false;
+  openJobShown = content;
   openJobEntry = JSON.stringify(data && data.job);
   const scroll = window.scrollY;
   const title = renderJobPage(data);

@@ -32,7 +32,7 @@ internal sealed record ReleasesResponse(IReadOnlyList<ProjectRelease> Projects);
 /// Read-only, <c>no-store</c>; any query parameter gives <c>400 {"error":"invalid"}</c>. Runs only the three
 /// read-only git calls of <see cref="ProjectGit.Tags"/>, <see cref="ProjectGit.CommitsSince"/> and
 /// <see cref="ProjectGit.LogSince"/> per project (plus the <see cref="BacklogSource"/> reads when a merged job's
-/// category is looked up), never <c>gh</c>, a fetch or the network. Request input never reaches git.</summary>
+/// category is looked up in a file backlog; a GitHub one comes from RoomKit's memory), never <c>gh</c>, a fetch or the network. Request input never reaches git.</summary>
 internal static partial class ReleasesEndpoint
 {
     public const string Route = "/api/releases";
@@ -56,7 +56,7 @@ internal static partial class ReleasesEndpoint
     public static void Map(WebApplication app)
     {
         app.MapMethods(Route, [HttpMethods.Get, HttpMethods.Head], async (
-            FactoryRoot root, BacklogWorktree worktree, HttpContext context) =>
+            FactoryRoot root, BacklogWorktree worktree, GithubBacklogReader github, HttpContext context) =>
         {
             context.Response.Headers.CacheControl = "no-store";
             if (context.Request.Query.Count > 0)
@@ -64,25 +64,26 @@ internal static partial class ReleasesEndpoint
                 return Results.Content(InvalidBody, "application/json", statusCode: StatusCodes.Status400BadRequest);
             }
 
-            return Results.Json(await Build(root.Path, worktree));
+            return Results.Json(await Build(root.Path, worktree, github.Snapshot()));
         });
     }
 
-    public static async Task<ReleasesResponse> Build(string factoryRoot, BacklogWorktree worktree)
+    public static async Task<ReleasesResponse> Build(
+        string factoryRoot, BacklogWorktree worktree, GithubBacklogs github)
     {
         IReadOnlyList<ProjectFolder> projects = ProjectFinder.Find(factoryRoot);
         IReadOnlyList<GameJob>? jobs = null;
         List<ProjectRelease> releases = [];
         foreach (ProjectFolder project in projects)
         {
-            releases.Add(await ForProject(project, () => jobs ??= GameJobReader.ReadAll(factoryRoot), worktree));
+            releases.Add(await ForProject(project, () => jobs ??= GameJobReader.ReadAll(factoryRoot), worktree, github));
         }
 
         return new ReleasesResponse(releases);
     }
 
     private static async Task<ProjectRelease> ForProject(
-        ProjectFolder project, Func<IReadOnlyList<GameJob>> jobs, BacklogWorktree worktree)
+        ProjectFolder project, Func<IReadOnlyList<GameJob>> jobs, BacklogWorktree worktree, GithubBacklogs github)
     {
         IReadOnlyList<(string Name, long? Unix)>? tags = await ProjectGit.Tags(project.Path);
         if (tags is null)
@@ -122,11 +123,12 @@ internal static partial class ReleasesEndpoint
         if (merged.Count > 0)
         {
             bump = Patch;
-            ProjectFolder? source = null;
+            Backlog? backlog = github.IsGithub(project.Name)
+                ? ViewBacklog.FromGithub(github, project.Name)
+                : BacklogReader.Read(await BacklogSource.For(project, worktree));
             foreach (string id in merged)
             {
-                source ??= await BacklogSource.For(project, worktree);
-                string? category = CategoryOf(id, source, jobs());
+                string? category = CategoryOf(id, backlog, jobs());
                 if (category is null || category == "feature")
                 {
                     bump = Minor;
@@ -234,9 +236,9 @@ internal static partial class ReleasesEndpoint
     }
 
     /// <summary>The category of a merged job: its <c>state.json</c> title <c>#N …</c>, then backlog item N of the
-    /// project (read from <paramref name="source"/>), then that story's <c>Category:</c> line; <c>null</c> when any
-    /// step is missing.</summary>
-    private static string? CategoryOf(string id, ProjectFolder source, IReadOnlyList<GameJob> jobs)
+    /// project, then its category (a file item's is its story's <c>Category:</c> line); <c>null</c> when any step is
+    /// missing or <paramref name="backlog"/> is <c>null</c> (unreadable, or a GitHub one that is unread).</summary>
+    private static string? CategoryOf(string id, Backlog? backlog, IReadOnlyList<GameJob> jobs)
     {
         GameJob? job = jobs.FirstOrDefault(item => string.Equals(item.Id, id, StringComparison.Ordinal));
         if (job?.Title is null)
@@ -251,7 +253,7 @@ internal static partial class ReleasesEndpoint
             return null;
         }
 
-        BacklogEntry? entry = BacklogReader.Read(source)?.All.FirstOrDefault(item => item.Number == number);
+        BacklogEntry? entry = backlog?.All.FirstOrDefault(item => item.Number == number);
         return entry?.Category;
     }
 

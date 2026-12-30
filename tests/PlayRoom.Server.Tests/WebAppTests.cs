@@ -311,6 +311,98 @@ public sealed class WebAppTests
     }
 
     [Fact]
+    public async Task FeelChecks_ShowALinePerUnreadBacklogWithoutAnEmptyHeading()
+    {
+        string play = await GetText("/play.js");
+        string line = Function(play, "unreadLine");
+        string checks = Function(play, "showFeelChecks");
+
+        Assert.Contains("reasonClass(item.reason), projectLabel(asText(item.project)) + \": \"", line, StringComparison.Ordinal);
+        Assert.Contains("+ githubReasonText(item.reason)", line, StringComparison.Ordinal);
+        // Only the two known reasons, and the section shows for them alone, without the "Feel checks (0)" heading.
+        Assert.Contains("&& githubReasonText(item.reason) !== null);", checks, StringComparison.Ordinal);
+        Assert.Contains(
+            "section.hidden = feelTasks.length === 0 && lines.length === 0;", checks, StringComparison.Ordinal);
+        int alone = checks.IndexOf("section.replaceChildren(...lines);\n    return;", StringComparison.Ordinal);
+        Assert.True(alone > 0, "the lines can stand alone");
+        Assert.True(checks.IndexOf("PlayTexts.feelChecks", StringComparison.Ordinal) > alone, "before the heading");
+        Assert.Contains("[details, ...lines]", checks, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Views_ShowTheReasonOfAnUnreadBacklog()
+    {
+        string play = await GetText("/play.js");
+        string week = await GetText("/week.js");
+
+        Assert.Contains("followUpUnread: \"couldn't read the backlog\"", play, StringComparison.Ordinal);
+        Assert.Contains(
+            "(unread ? PlayTexts.followUpUnread : PlayTexts.followUpMissing)",
+            Function(play, "renderVerdict"),
+            StringComparison.Ordinal);
+        Assert.Contains("const unread = githubReasonText(game.backlogReason);", Function(play, "gameCard"), StringComparison.Ordinal);
+        // This week: the fixed text of a known reason, never the body's own text.
+        Assert.Contains(
+            "githubReasonText(body.reason) !== null ? body.reason : null",
+            Function(week, "weekReason"),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "main.replaceChildren(element(\"p\", reasonClass(reason), githubReasonText(reason)));",
+            Function(week, "showWeek"),
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(".message", week, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UnreadViews_AreFetchedAgainOnLiveChecks()
+    {
+        string app = await GetText("/app.js");
+        string refresh = Function(app, "refreshUnreadView");
+
+        Assert.Contains("roomKitHooks.on(\"backlogChecked\", refreshUnreadView);", app, StringComparison.Ordinal);
+        foreach (string call in new[]
+        {
+            "currentView === \"backlogs\" && feelUnread) {\n    await showFeelChecks();",
+            "currentView === \"games\" && gamesUnread) {\n    await showGames(true);",
+            "currentView === \"week\" && weekUnread) {\n    await showWeek(parseWeekHash(location.hash), true);",
+            "currentView === \"job\" && jobUnread && openJobId !== null) {\n    await loadJob(openJobId, true);",
+        })
+        {
+            Assert.Contains(call, refresh, StringComparison.Ordinal);
+        }
+
+        // The flags come from the last answer, and the page's scripts have no timer for this.
+        string play = await GetText("/play.js");
+        string week = await GetText("/week.js");
+        string load = Function(await GetText("/board.js"), "loadJob");
+        Assert.Contains("feelUnread = unread.length > 0;", Function(play, "showFeelChecks"), StringComparison.Ordinal);
+        Assert.Contains("gamesUnread = games.some(", Function(play, "showGames"), StringComparison.Ordinal);
+        Assert.Contains("weekUnread = reason !== null;", Function(week, "showWeek"), StringComparison.Ordinal);
+        Assert.Contains("jobUnread = Boolean(data && data.followUp)", load, StringComparison.Ordinal);
+        Assert.DoesNotContain("setInterval", play, StringComparison.Ordinal);
+        Assert.DoesNotContain("setInterval", week, StringComparison.Ordinal);
+        // A refetch is no forced refresh, so it waits while the decision section is in use.
+        Assert.Contains("if (refresh && !force && jobDecisionBusy()) {", load, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Search_FollowsThePickedProjectOnlyWhenItChanges()
+    {
+        string app = await GetText("/app.js");
+
+        Assert.Contains(
+            "const chosen = chosenBacklogProject() ?? \"\";\n  if (chosen !== searchedProject) {\n"
+                + "    searchedProject = chosen;\n    setRoomKitSearchProject(chosen);",
+            Function(app, "updateSearchProject"),
+            StringComparison.Ordinal);
+        Assert.Equal(2, app.Split("setRoomKitSearchProject(chosen)").Length);
+        foreach (string caller in new[] { "applyBacklogChoice", "showProjects", "refreshBacklogs" })
+        {
+            Assert.Contains("updateSearchProject();", Function(app, caller), StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public async Task Edit_OffersDropForAnApprovedItem()
     {
         string edit = await GetText("/edit.js");

@@ -14,6 +14,9 @@ internal sealed record JobCall(string Line, string? Input);
 /// any other command, is refused with exit 1.</summary>
 internal sealed class FakeJobRunner : IJobPyRunner
 {
+    /// <summary>RoomKit passes the project as one argument.</summary>
+    private const string ProjectOption = "--project=";
+
     private readonly object gate = new();
 
     private readonly Dictionary<string, List<FakeItem>> backlogs = new(StringComparer.Ordinal);
@@ -42,7 +45,7 @@ internal sealed class FakeJobRunner : IJobPyRunner
     /// <summary>How often the project's backlog was read.</summary>
     public int Shows(string project)
     {
-        return Calls.Count(call => call.Line == "backlog show --project " + project + " --stories");
+        return Calls.Count(call => call.Line == "backlog show --project=" + project + " --stories");
     }
 
     /// <summary>Sets the project's items, in Project order.</summary>
@@ -116,9 +119,10 @@ internal sealed class FakeJobRunner : IJobPyRunner
 
         lock (gate)
         {
-            return arguments.ToArray() is ["backlog", string command, "--project", string project, .. string[] rest]
-                && backlogs.TryGetValue(project, out List<FakeItem>? items)
-                    ? Backlog(command, project, items, rest, input)
+            return arguments.ToArray() is ["backlog", string command, string option, .. string[] rest]
+                && option.StartsWith(ProjectOption, StringComparison.Ordinal)
+                && backlogs.TryGetValue(option[ProjectOption.Length..], out List<FakeItem>? items)
+                    ? Backlog(command, option[ProjectOption.Length..], items, rest, input)
                     : Refused();
         }
     }

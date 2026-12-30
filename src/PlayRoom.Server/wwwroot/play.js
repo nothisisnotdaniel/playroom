@@ -29,6 +29,7 @@ const PlayTexts = {
   followUp: "Follow-up: ",
   followUpWaiting: "waits for your approval",
   followUpMissing: "not in the backlog yet",
+  followUpUnread: "couldn't read the backlog",
   prototypeNotes: "Prototype notes",
   verdictNotes: "Verdict",
   gamesLoading: "Loading…",
@@ -87,6 +88,12 @@ let assetsRequest = 0;
 let feelRequest = 0;
 // The feel-check tasks of the last /api/board answer, for the story buttons.
 let feelTasks = [];
+// What the feel-check section shows now (JSON): a refetch with the same content leaves the section alone.
+let feelShown = null;
+// The last answer had a GitHub backlog the server has not read: refreshUnreadView (app.js) fetches it again.
+let feelUnread = false;
+let gamesUnread = false;
+let gamesShown = null;
 
 // A number as short text: up to three decimals, no trailing zeros; "–" when it is not a number.
 function shortNumber(value) {
@@ -328,7 +335,9 @@ function renderVerdict(data) {
         line.appendChild(document.createTextNode(" · " + PlayTexts.followUpWaiting));
       }
     } else {
-      line.appendChild(document.createTextNode(asText(follow.title) + " · " + PlayTexts.followUpMissing));
+      const unread = githubReasonText(follow.reason) !== null;
+      line.appendChild(document.createTextNode(asText(follow.title) + " · "
+        + (unread ? PlayTexts.followUpUnread : PlayTexts.followUpMissing)));
     }
     section.appendChild(line);
   }
@@ -449,13 +458,41 @@ function gameCard(game) {
     links.appendChild(document.createTextNode(" · " + feel + " " + PlayTexts.feelChecks.toLowerCase()));
   }
   card.appendChild(links);
+  const unread = githubReasonText(game.backlogReason);
+  if (unread !== null) {
+    card.appendChild(element("p", "play-unread " + reasonClass(game.backlogReason), unread));
+  }
   return card;
 }
 
-async function showGames() {
+// Replaces the content of a refetched container and puts the focus back on the same link, button or summary, if it was
+// inside. A summary is matched by its tag alone, because its text holds a count.
+function replaceKeepingFocus(container, nodes) {
+  const same = (node) => (other) => other.tagName === node.tagName
+    && (node.tagName === "SUMMARY"
+      || (other.textContent === node.textContent && other.getAttribute("href") === node.getAttribute("href")));
+  const controls = () => [...container.querySelectorAll("a, button, summary")];
+  const active = controls().find((node) => node === document.activeElement);
+  const place = active ? controls().filter(same(active)).indexOf(active) : -1;
+  container.replaceChildren(...nodes);
+  if (active) {
+    const next = controls().filter(same(active))[place];
+    if (next) {
+      next.focus({ preventScroll: true });
+    }
+  }
+}
+
+// Loads and shows the games. A refresh (refreshUnreadView in app.js) keeps the shown cards when it fails or nothing
+// changed.
+async function showGames(refresh) {
   const main = document.getElementById("games");
   gamesRequest += 1;
   const request = gamesRequest;
+  if (!refresh) {
+    gamesUnread = false;
+    gamesShown = null;
+  }
   if (main.childElementCount === 0) {
     main.replaceChildren(element("p", "status", PlayTexts.gamesLoading));
   }
@@ -467,7 +504,7 @@ async function showGames() {
     }
     data = await response.json();
   } catch {
-    if (request === gamesRequest && !tokenViewShown()) {
+    if (request === gamesRequest && !refresh && !tokenViewShown()) {
       main.replaceChildren(element("p", "error", PlayTexts.gamesFailed));
     }
     return;
@@ -476,7 +513,13 @@ async function showGames() {
     return;
   }
   const games = asList(data).filter((game) => game && typeof game === "object" && asText(game.name));
-  main.replaceChildren(...(games.length === 0 ? [element("p", "empty", PlayTexts.noGames)] : games.map(gameCard)));
+  gamesUnread = games.some((game) => githubReasonText(game.backlogReason) !== null);
+  const content = JSON.stringify(games);
+  if (content === gamesShown) {
+    return;
+  }
+  gamesShown = content;
+  replaceKeepingFocus(main, games.length === 0 ? [element("p", "empty", PlayTexts.noGames)] : games.map(gameCard));
 }
 
 // --- Assets view ---------------------------------------------------------------------------------------------------
@@ -582,7 +625,14 @@ function feelCheckItem(task) {
   return item;
 }
 
-// The feel checks of every game, at the top of the Backlogs under the tasks count; hidden when there are none.
+// The line of a GitHub backlog whose feel checks could not be shown: its label and the Backlogs page's fixed text.
+function unreadLine(item) {
+  return element("p", "play-unread " + reasonClass(item.reason), projectLabel(asText(item.project)) + ": "
+    + githubReasonText(item.reason));
+}
+
+// The feel checks of every game, at the top of the Backlogs under the tasks count, then a line for each GitHub backlog
+// that is not read; hidden when there are neither.
 async function showFeelChecks() {
   const section = document.getElementById("feel-checks");
   if (section === null) {
@@ -604,9 +654,18 @@ async function showFeelChecks() {
     return;
   }
   feelTasks = asList(data && data.tasks).filter((task) => task && task.feelCheck === true && asNumber(task.number));
+  const unread = asList(data && data.unread).filter((item) => item && asText(item.project)
+    && githubReasonText(item.reason) !== null);
+  feelUnread = unread.length > 0;
+  const content = JSON.stringify([feelTasks, unread]);
+  if (content === feelShown) {
+    return;
+  }
+  feelShown = content;
+  const lines = unread.map(unreadLine);
+  section.hidden = feelTasks.length === 0 && lines.length === 0;
   if (feelTasks.length === 0) {
-    section.hidden = true;
-    section.replaceChildren();
+    section.replaceChildren(...lines);
     return;
   }
   const details = element("details", "play-feel-checks");
@@ -618,8 +677,7 @@ async function showFeelChecks() {
     list.appendChild(feelCheckItem(task));
   }
   details.appendChild(list);
-  section.replaceChildren(details);
-  section.hidden = false;
+  replaceKeepingFocus(section, [details, ...lines]);
 }
 
 // Opens the Capture form for the project with a draft in it; the user picks the words and saves.
