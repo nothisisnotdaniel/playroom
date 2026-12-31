@@ -65,6 +65,19 @@ public sealed class WeekBadgeTests
     }
 
     [Fact]
+    public async Task Badge_StopsReadingWhenCancelled()
+    {
+        using TempFactoryRoot root = new();
+        WeekSamples.AddWeeks(root);
+        using ServerFactory factory = new(root.Path, WeekSamples.InWeek49());
+        IPushBadgeSource badge = Badge(factory);
+        Assert.Equal(WeekSamples.Week49Badge, await badge.Current(CancellationToken.None));
+
+        // The plan is readable, so only a reader that sees the token gives no badge.
+        Assert.Null(await badge.Current(new CancellationToken(canceled: true)));
+    }
+
+    [Fact]
     public async Task Badge_AlwaysCountsTheCurrentWeek()
     {
         using TempFactoryRoot root = new();

@@ -34,7 +34,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="RoomKit" Version="0.8.1" />
+    <PackageReference Include="RoomKit" Version="0.9.0" />
   </ItemGroup>
 
   <ItemGroup>
