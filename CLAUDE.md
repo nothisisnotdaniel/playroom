@@ -60,6 +60,8 @@ Every agent reads this file before working on PlayRoom. Keep it short and accura
   `.github/workflows/pull-request.yml` runs the same tests (the `macos` job's `Set up .NET`, `Fetch RoomKit` and
   `Test` steps, copied unchanged) on every pull request into `develop` or `main` as one check, `PR tests`, to require
   in branch protection. Change those steps in both workflows together; `PullRequestWorkflowTests` compares them.
+  `.github/CODEOWNERS` makes GitHub ask the owner for a review when a pull request changes `/.github/`,
+  `/signing-cert.sha1` or `/scripts/updater.sh`; it only asks, the review is not required yet.
 
 ## Docs
 Read only the ones your job touches; new feature detail goes there, not into this file.

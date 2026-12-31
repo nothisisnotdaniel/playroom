@@ -1,0 +1,6 @@
+# GitHub asks the owner for a review when a pull request changes what decides which code is released or installed:
+# the workflows and their scripts, the pinned signing certificate and the updater. It only asks; the review is not
+# required yet.
+/.github/ @nothisisnotdaniel
+/signing-cert.sha1 @nothisisnotdaniel
+/scripts/updater.sh @nothisisnotdaniel
