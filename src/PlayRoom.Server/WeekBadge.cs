@@ -17,7 +17,6 @@ internal sealed class WeekBadge(FactoryRoot root, IConfiguration config, TimePro
         {
             WeekAnswer answer = await WeekEndpoint.Reader(root, config)
                 .Answer(null, WeekEndpoint.Today(time), github.Snapshot(), cancellationToken)
-                .WaitAsync(cancellationToken)
                 .ConfigureAwait(false);
             if (answer.Response is null)
             {

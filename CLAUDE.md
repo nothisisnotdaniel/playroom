@@ -5,7 +5,7 @@ Every agent reads this file before working on PlayRoom. Keep it short and accura
 - **What it is:** the control room for GameFactory. A small ASP.NET Core server on the user's Mac reads a
   GameFactory root (the folder that holds `factory/` and the game folders) and serves one web app (browser and
   home-screen PWA): jobs with their playtest results and screenshots, the backlogs with feel checks, one card per
-  game, and each game's asset ledger. It is built on **RoomKit 0.8.1** (from `nothisisnotdaniel/roomkit`, restored from the local folder feed `~/Library/Application Support/RoomKit/feed`) the same way ControlRoom is: RoomKit gives the
+  game, and each game's asset ledger. It is built on **RoomKit 0.9.0** (from `nothisisnotdaniel/roomkit`, restored from the local folder feed `~/Library/Application Support/RoomKit/feed`) the same way ControlRoom is: RoomKit gives the
   host, token gate, `Host` check, CSP, push, update check, backlogs, stories, search, capture, history and doctor;
   PlayRoom adds GameFactory's job format (`GameJobFormat`, `IJobFormat`), its own read-only endpoints and the one
   write endpoint `POST /api/job/act`.

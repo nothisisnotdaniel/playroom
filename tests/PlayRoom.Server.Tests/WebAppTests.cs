@@ -403,11 +403,16 @@ public sealed class WebAppTests
     }
 
     [Fact]
-    public async Task Edit_OffersDropForAnApprovedItem()
+    public async Task Edit_OffersDropForSuggestedApprovedAndUserItems()
     {
         string edit = await GetText("/edit.js");
 
-        Assert.Contains("if (mark === \"?\" || mark === \" \") {", edit, StringComparison.Ordinal);
+        Assert.Contains("const question = DropQuestions.get(mark);", edit, StringComparison.Ordinal);
+        Assert.Contains("[\"?\", EditTexts.confirmDrop],", edit, StringComparison.Ordinal);
+        Assert.Contains("[\" \", EditTexts.confirmDropApproved],", edit, StringComparison.Ordinal);
+        Assert.Contains("[\"h\", EditTexts.confirmDropUser],", edit, StringComparison.Ordinal);
+        Assert.Contains(
+            "Drop this task? It is removed from the backlog and not marked as done.", edit, StringComparison.Ordinal);
         Assert.Contains("send({ action: \"drop\" });", edit, StringComparison.Ordinal);
     }
 

@@ -166,6 +166,62 @@ public sealed class GithubBacklogApiTests
     }
 
     [Fact]
+    public async Task Github_DropRemovesATaskForYouAndItsStory()
+    {
+        using GithubSetup setup = new(GameSamples.Game);
+        setup.Runner.Set(
+            GameSamples.Game, Swing, new FakeItem(5, "h", "Pick a name", "# Pick a name\n\nName it.\n"));
+        using HttpClient client = setup.Start();
+        JsonElement entry = await setup.WaitReadable(client, GameSamples.Game);
+        Assert.Equal(["Pick a name"], Titles(entry, "user"));
+        (HttpStatusCode status, _) = await Story(client, GameSamples.Game, 5);
+        Assert.Equal(HttpStatusCode.OK, status);
+
+        await Change(client, new
+        {
+            project = GameSamples.Game,
+            version = Version(entry),
+            action = "drop",
+            line = Line(entry, 5, "user"),
+        });
+
+        Assert.Equal([new JobCall("backlog drop --project=Hopper 5", null)], setup.Runner.Writes);
+        await Until(
+            async () => Titles(await Entry(client, GameSamples.Game), "user").Count == 0,
+            "the dropped task to go");
+        (status, _) = await Story(client, GameSamples.Game, 5);
+        Assert.Equal(HttpStatusCode.NotFound, status);
+    }
+
+    [Fact]
+    public async Task File_DropRemovesATaskForYouAndItsStoryFile()
+    {
+        using TempFactoryRoot root = new();
+        string game = AddFileGame(root);
+        TempFactoryRoot.AddFile(game, "backlog/005-pick-a-name.md", "# Pick a name\n\nName it.\n");
+        TempFactoryRoot.Git(game, "add", "-A");
+        TempFactoryRoot.Git(game, "commit", "-q", "-m", "story");
+        string story = Path.Combine(game, "backlog", "005-pick-a-name.md");
+        using ServerFactory factory = new(root.Path);
+        using HttpClient client = factory.CreateTokenClient();
+        JsonElement entry = await Entry(client, FileGame);
+        Assert.Contains("Pick a name", Titles(entry, "user"));
+
+        await Change(client, new
+        {
+            project = FileGame,
+            version = Version(entry),
+            action = "drop",
+            line = Line(entry, 5, "user"),
+        });
+
+        Assert.DoesNotContain("Pick a name", Titles(await Entry(client, FileGame), "user"));
+        Assert.DoesNotContain(
+            "[#5]", await File.ReadAllTextAsync(Path.Combine(game, "backlog.md")), StringComparison.Ordinal);
+        Assert.False(File.Exists(story));
+    }
+
+    [Fact]
     public async Task AFailedReadAfterAGoodOneShowsTheFailureAndTheNextGoodOneTheItems()
     {
         using GithubSetup setup = new(GameSamples.Game);
@@ -322,9 +378,9 @@ public sealed class GithubBacklogApiTests
 
     private static string Version(JsonElement entry) => entry.GetProperty("version").GetString()!;
 
-    private static int Line(JsonElement entry, int number)
+    private static int Line(JsonElement entry, int number, string group = "open")
     {
-        return entry.GetProperty("open").EnumerateArray()
+        return entry.GetProperty(group).EnumerateArray()
             .Single(item => item.GetProperty("number").GetInt32() == number)
             .GetProperty("line").GetInt32();
     }

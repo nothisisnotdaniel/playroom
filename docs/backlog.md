@@ -49,7 +49,8 @@ The search covers the project in the Backlogs picker. `updateSearchProject` (`ap
 
 An edit of a GitHub backlog is one `job.py` command (for example `backlog title`, `backlog story` with the text on
 standard input, `backlog drop`), run by RoomKit. Local files stay as they are. Drop is offered in edit mode for a
-suggested (`[?]`) and an approved (`[ ]`) item, and removes the item with its story.
+suggested (`[?]`), an approved (`[ ]`) and a user (`[h]`) item, and in the story of a `[?]` or `[h]` item. It removes
+the item with its story; an `[h]` task is removed without being marked as done.
 
 ## Reasons and texts
 
