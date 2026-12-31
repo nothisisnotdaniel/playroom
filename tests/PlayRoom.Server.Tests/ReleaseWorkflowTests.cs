@@ -46,30 +46,30 @@ public sealed class ReleaseWorkflowTests : IDisposable
         exit 97
         """;
 
-    private readonly string _folder =
+    private readonly string folder =
         Path.Combine(Path.GetTempPath(), "playroom-release-tests-" + Guid.NewGuid().ToString("N"));
 
     public ReleaseWorkflowTests()
     {
-        string scripts = Path.Combine(_folder, ".github", "scripts");
+        string scripts = Path.Combine(folder, ".github", "scripts");
         Directory.CreateDirectory(scripts);
         foreach (string file in Directory.GetFiles(Path.Combine(Root, ".github", "scripts")))
         {
             File.Copy(file, Path.Combine(scripts, Path.GetFileName(file)));
         }
 
-        Directory.CreateDirectory(Path.Combine(_folder, "bin"));
+        Directory.CreateDirectory(Path.Combine(folder, "bin"));
         AddFake("git", FakeGit);
         AddFake("gh", FakeGh);
         File.WriteAllText(OutputFile, "");
         File.WriteAllText(CallsFile, "");
     }
 
-    private string OutputFile => Path.Combine(_folder, "github-output");
+    private string OutputFile => Path.Combine(folder, "github-output");
 
-    private string CallsFile => Path.Combine(_folder, "calls");
+    private string CallsFile => Path.Combine(folder, "calls");
 
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
+    public void Dispose() => Directory.Delete(folder, recursive: true);
 
     // AC-1: a failed tag listing makes no version, whether or not git printed something first.
     [Theory]
@@ -210,7 +210,7 @@ public sealed class ReleaseWorkflowTests : IDisposable
 
     private void AddFake(string name, string script)
     {
-        string file = Path.Combine(_folder, "bin", name);
+        string file = Path.Combine(folder, "bin", name);
         File.WriteAllText(file, script.ReplaceLineEndings("\n") + "\n");
         if (!OperatingSystem.IsWindows())
         {
@@ -242,12 +242,12 @@ public sealed class ReleaseWorkflowTests : IDisposable
         Block run = Child(ReleaseStep(job, name), "run");
         Assert.Equal("run: |", run.Lines[run.Start].Trim());
         List<string> script = Dedent(run with { Start = run.Start + 1 });
-        string file = Path.Combine(_folder, "step.sh");
+        string file = Path.Combine(folder, "step.sh");
         await File.WriteAllTextAsync(file, string.Join("\n", script) + "\n");
 
         ProcessStartInfo start = new("bash")
         {
-            WorkingDirectory = _folder,
+            WorkingDirectory = folder,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -257,7 +257,7 @@ public sealed class ReleaseWorkflowTests : IDisposable
         start.ArgumentList.Add(file);
         string? path = Environment.GetEnvironmentVariable("PATH");
         start.Environment.Clear();
-        start.Environment["PATH"] = Path.Combine(_folder, "bin") + Path.PathSeparator + path;
+        start.Environment["PATH"] = Path.Combine(folder, "bin") + Path.PathSeparator + path;
         start.Environment["GITHUB_OUTPUT"] = OutputFile;
         start.Environment["FAKE_CALLS"] = CallsFile;
         start.Environment["FAKE_LISTING"] = listing;
